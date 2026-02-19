@@ -29,5 +29,3 @@ class MutualFund(BaseModel):
     ticker: str
     category: str
     
-
-
