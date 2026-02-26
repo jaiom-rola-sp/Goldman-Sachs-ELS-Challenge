@@ -31,7 +31,7 @@ def main():
         funds.append(fund)
         print(f"  {fund['name']} | beta={fund['beta']} | return={fund['expected_return_rate']}")
 
-    with open("data/funds.csv", "w", newline="") as f:
+    with open("../data/funds.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=["id", "name", "ticker", "category", "expected_return_rate", "beta"])
         writer.writeheader()
         writer.writerows(funds)

@@ -9,6 +9,8 @@ Built with **FastAPI**. Entry point: `main.py`
 | Import | Purpose |
 |---|---|
 | `math` | Provides `math.exp()` for continuous compounding formula |
+| `csv` | Reads fund data from `funds.csv` at startup |
+| `os` | Builds the file path to `funds.csv` in a platform-safe way |
 | `FastAPI` | Core web framework — creates the app instance |
 | `Query` | Defines and validates URL query parameters |
 | `HTTPException` | Returns HTTP error responses (e.g. 404) — similar to `throws` in Java |
@@ -78,21 +80,64 @@ Response schema returned by `/calculate`. Echoes inputs alongside computed value
 
 ---
 
-## Mock Data (lines 51–96)
+## Data Layer
 
-`RISK_FREE_RATE = 0.0425` — current 10-year US Treasury yield (4.25%)
+### Where data comes from
 
-`FUNDS` — hardcoded list of 5 real mutual funds:
+Fund data is sourced from **Yahoo Finance** via the `yfinance` library and stored locally in `data/funds.csv`. This replaces the old hardcoded list.
 
-| Ticker | Fund | β |
+**Data flow:**
+```
+fetch_funds.py  →  Yahoo Finance (yfinance)  →  data/funds.csv  →  main.py (on startup)
+```
+
+### `fetch_funds.py` — Data Fetcher
+
+A one-time setup script. Run it before starting the API to populate `funds.csv`.
+
+```bash
+pip install yfinance
+python fetch_funds.py
+```
+
+**How it works:**
+
+1. Loops through the `TICKERS` list (`VFIAX`, `FCNTX`, `ABNDX`, `OTCFX`, `DODFX`)
+2. For each ticker, calls `yf.Ticker(ticker).info` to get a dict of fund metadata from Yahoo Finance
+3. Extracts the fields the API needs:
+
+| yfinance field | Maps to |
+|---|---|
+| `longName` | `name` |
+| `category` | `category` |
+| `threeYearAverageReturn` | `expected_return_rate` |
+| `beta3Year` or `beta` | `beta` |
+
+4. Writes all funds as rows to `../data/funds.csv`
+
+> If a field isn't available for a ticker, it falls back to a safe default (`0.0` for return, `1.0` for beta, `"Unknown"` for category).
+
+### `load_funds()` in `main.py`
+
+Called once at startup. Reads `data/funds.csv` and constructs the `FUNDS` list of `MutualFund` objects. If the CSV doesn't exist, the server raises an error immediately rather than failing silently later.
+
+```
+startup → load_funds() → reads funds.csv → builds FUNDS list → FUNDS_BY_ID dict
+```
+
+`FUNDS_BY_ID` is a dict keyed by `fund_id` (e.g. `"fund_1"`) for O(1) lookups in the `/calculate` and `/funds/{fund_id}` routes.
+
+### Funds
+
+| Ticker | Fund | Category |
 |---|---|---|
-| VFIAX | Vanguard 500 Index (S&P 500) | 1.00 |
-| FCNTX | Fidelity Contrafund | 1.08 |
-| ABNDX | American Funds Bond (low risk) | 0.25 |
-| OTCFX | T. Rowe Price Small Cap (higher risk) | 1.35 |
-| DODFX | Dodge & Cox International | 0.90 |
+| VFIAX | Vanguard 500 Index | Large Blend |
+| FCNTX | Fidelity Contrafund | Large Cap Growth |
+| ABNDX | American Funds Bond | Intermediate Core Bond |
+| OTCFX | T. Rowe Price Small Cap | Small Cap Blend |
+| DODFX | Dodge & Cox International | Foreign Large Blend |
 
-> **Bug (line 96):** `FUNDS_BY_ID` is a **set** `{f.id for f in FUNDS}`, not a dict. Should be `{f.id: f for f in FUNDS}` to support `.get(fund_id)` lookups.
+`RISK_FREE_RATE = 0.0425` — current 10-year US Treasury yield (4.25%). Update manually when it changes.
 
 ---
 
@@ -141,5 +186,3 @@ Adjusts the expected return based on the fund's market sensitivity (beta).
 Required query params: `fund_id`, `principal` (> 0), `years` (1–50)
 
 Computes and returns a `FutureValueResponse` using CAPM + continuous compounding.
-
-> **Bug (line 133):** `repsponse_model` is misspelled — should be `response_model`

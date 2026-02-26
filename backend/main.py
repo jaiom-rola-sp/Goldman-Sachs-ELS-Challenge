@@ -46,7 +46,7 @@ class FutureValueResponse(BaseModel):
 
 RISK_FREE_RATE = 0.0425 # Current 10-year US Treasury yield (Update when changes)
 
-CSV_PATH = os.path.join(os.path.dirname(__file__), "funds.csv")
+CSV_PATH = os.path.join(os.path.dirname(__file__), "../data/funds.csv")
 
 def load_funds() -> List[MutualFund]:
     if not os.path.exists(CSV_PATH):
