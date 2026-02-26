@@ -7,9 +7,10 @@ Endpoints:
 """
 
 
+import csv
 import math
+import os
 from fastapi import FastAPI, Query, HTTPException
-import fastapi
 from pydantic import BaseModel
 from typing import List, Optional
 
@@ -43,57 +44,29 @@ class FutureValueResponse(BaseModel):
     future_value: float
 
 
-'''
-Mock dats for testing 
-will replace with actival external API calls or database we will see
-'''
-
 RISK_FREE_RATE = 0.0425 # Current 10-year US Treasury yield (Update when changes)
 
-FUNDS: List[MutualFund] = [
-    MutualFund(
-        id="fund_2",
-        name="Vanguard 500 Index Fund",
-        ticker="VFIAX",
-        category="Large Blend",
-        expected_return_rate=0.1050,
-        beta=1.00
-    ),
-    MutualFund(
-        id="fund_3",
-        name="Fidelity Contrafund",
-        ticker="FCNTX",
-        category="Large Cap Growth",
-        expected_return_rate=0.1180,
-        beta=1.08
-    ),
-    MutualFund(
-        id="fund_4",
-        name="American Funds Bond Fund of America",
-        ticker="ABNDX",
-        category="Intermediate Core Bond",
-        expected_return_rate=0.0480,
-        beta=0.25
-    ),
-    MutualFund(
-        id="fund_5",
-        name="T. Rowe Price Small Cap Stock Fund",
-        ticker="OTCFX",
-        category="Small Cap Blend",
-        expected_return_rate=0.1320,
-        beta=1.35
-    ),
-    MutualFund(
-        id="fund_6",
-        name="Dodge & Cox International Stock Fund",
-        ticker="DODFX",
-        category="Foreign Large Blend",
-        expected_return_rate=0.0920,
-        beta=0.90
-    ),
-]
+CSV_PATH = os.path.join(os.path.dirname(__file__), "funds.csv")
 
-FUNDS_BY_ID = {f.id for f in FUNDS}
+def load_funds() -> List[MutualFund]:
+    if not os.path.exists(CSV_PATH):
+        raise RuntimeError("funds.csv not found. Run fetch_funds.py first.")
+    with open(CSV_PATH, newline="") as f:
+        reader = csv.DictReader(f)
+        return [
+            MutualFund(
+                id=row["id"],
+                name=row["name"],
+                ticker=row["ticker"],
+                category=row["category"],
+                expected_return_rate=float(row["expected_return_rate"]),
+                beta=float(row["beta"]),
+            )
+            for row in reader
+        ]
+
+FUNDS: List[MutualFund] = load_funds()
+FUNDS_BY_ID = {f.id: f for f in FUNDS}
 
 '''
 HELPER METHODS
@@ -130,7 +103,7 @@ def get_finds(category: Optional[str] = Query(None, description = "Filter by fun
         return filtered
     return FUNDS
 
-@app.get("/calculate", repsponse_model = FutureValueResponse, summary = "Calculate future investment value")
+@app.get("/calculate", response_model = FutureValueResponse, summary = "Calculate future investment value")
 def get_future_Value(
     fund_id: str = Query(..., description = "Fund ID from/ funds endpoint"),
     principal: float = Query(..., gt = 0, description = "Initial investment amount in USD"),
