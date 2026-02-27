@@ -1,29 +1,29 @@
-""" 
-Backend REST API built with FastAPI 
+# main.py
 
-Endpoints:
-- GET /funds
-- GET /calculate
-"""
-
-
-import csv
 import math
+import csv
 import os
-from fastapi import FastAPI, Query, HTTPException
-from pydantic import BaseModel
+import random
 from typing import List, Optional
 
-app = FastAPI(
-    title="Mutual Fund Calculator API",
-    description="Goldman Sachs Emerging Leaders Technical challenge",
-    version="1.0.0"
-)
+import numpy as np
+from fastapi import FastAPI, Query, HTTPException
+from pydantic import BaseModel
 
-"""
-Data models
-"""
+# -----------------------
+# App Initialization
+# -----------------------
+app = FastAPI(title="Mutual Fund Calculator API with Monte Carlo")
 
+# -----------------------
+# Constants
+# -----------------------
+DATA_PATH = os.path.join(os.path.dirname(__file__), "data", "funds.csv")
+RISK_FREE_RATE = 0.0425  # 10-year US Treasury yield
+
+# -----------------------
+# Data Models
+# -----------------------
 class MutualFund(BaseModel):
     id: str
     name: str
@@ -33,113 +33,143 @@ class MutualFund(BaseModel):
     beta: float
 
 class FutureValueResponse(BaseModel):
-    fund_name: str
-    ticker: str
-    principal: float
-    years: int 
-    risk_free_rate: float
-    beta: float
-    expected_return_rate: float
-    adjusted_rate: float # r = risk_free_rate + beta * (expected_return_rate - risk_free_rate)
+    adjusted_rate: float
     future_value: float
 
+# Monte Carlo request & response models
+class MonteCarloRequest(BaseModel):
+    fund_id: str
+    principal: float
+    contribution: float = 0
+    years: int
+    simulations: int = 5000
+    target: Optional[float] = None  # optional target for probability
 
-RISK_FREE_RATE = 0.0425 # Current 10-year US Treasury yield (Update when changes)
+class MonteCarloResponse(BaseModel):
+    median_value: float
+    percentile_10: float
+    percentile_90: float
+    goal_probability: Optional[float] = None
+    # Optional: return all paths for charting
+    # all_paths: Optional[List[List[float]]] = None
 
-CSV_PATH = os.path.join(os.path.dirname(__file__), "../data/funds.csv")
+# -----------------------
+# Data Layer
+# -----------------------
+FUNDS: List[MutualFund] = []
 
-def load_funds() -> List[MutualFund]:
-    if not os.path.exists(CSV_PATH):
-        raise RuntimeError("funds.csv not found. Run fetch_funds.py first.")
-    with open(CSV_PATH, newline="") as f:
+def load_funds():
+    if not os.path.exists(DATA_PATH):
+        raise FileNotFoundError(f"{DATA_PATH} not found. Run fetch_funds.py first.")
+    with open(DATA_PATH, "r") as f:
         reader = csv.DictReader(f)
-        return [
-            MutualFund(
+        for row in reader:
+            FUNDS.append(MutualFund(
                 id=row["id"],
                 name=row["name"],
                 ticker=row["ticker"],
                 category=row["category"],
-                expected_return_rate=float(row["expected_return_rate"]),
-                beta=float(row["beta"]),
-            )
-            for row in reader
-        ]
+                expected_return_rate=float(row.get("expected_return_rate", 0.0)),
+                beta=float(row.get("beta", 1.0))
+            ))
 
-FUNDS: List[MutualFund] = load_funds()
-FUNDS_BY_ID = {f.id: f for f in FUNDS}
+load_funds()
+FUNDS_BY_ID = {fund.id: fund for fund in FUNDS}
 
-'''
-HELPER METHODS
-'''
-
-def calculate_future_value(principal:float, rate: float, years: int) -> float:
-    """
-    Continuous compounding: FV = P * e^(r * t)
-    Where r = risk_free_rate + beta * (expected_return - risk_free_rate)  [CAPM]
-    """
-    return principal * math.exp(rate * years)
-
-def capm_rate(beta: float, expected_return: float, risk_free: float) -> float:
-    """ Capital Asset Princing Model adjusted rate"""
+# -----------------------
+# Helper Methods
+# -----------------------
+def capm_rate(beta: float, expected_return: float, risk_free: float = RISK_FREE_RATE) -> float:
+    """Capital Asset Pricing Model"""
     return risk_free + beta * (expected_return - risk_free)
 
-"""
-Routes
-"""
+def calculate_future_value(principal: float, rate: float, years: int) -> float:
+    """Continuous compounding FV = P * e^(r*t)"""
+    return principal * math.exp(rate * years)
 
-def root():
-    return {"message": "Mutual Fund Calculator API is running ...."}
+def simulate_portfolio(principal: float, contribution: float, years: int, expected_return: float,
+                       volatility: float, simulations: int, target: Optional[float] = None) -> MonteCarloResponse:
+    """Monte Carlo simulation for a single fund"""
+    final_values = []
 
-@app.get("/funds", response_model = List[MutualFund], summary = "Get all mutual funds")
-def get_finds(category: Optional[str] = Query(None, description = "Filter by fund category")):
-    """
-    Returns the list of available mututal funds.
-    Optionally filter by category (e.g. 'Large Cap Growth')."""
+    for _ in range(simulations):
+        value = principal
+        for _ in range(years):
+            annual_return = random.normalvariate(expected_return, volatility)
+            value = value * (1 + annual_return) + contribution
+        final_values.append(value)
 
-    if category: 
+    median_value = float(np.median(final_values))
+    percentile_10 = float(np.percentile(final_values, 10))
+    percentile_90 = float(np.percentile(final_values, 90))
+    goal_probability = None
+    if target is not None:
+        goal_probability = float(np.mean(np.array(final_values) >= target))
+
+    return MonteCarloResponse(
+        median_value=median_value,
+        percentile_10=percentile_10,
+        percentile_90=percentile_90,
+        goal_probability=goal_probability
+    )
+
+# -----------------------
+# Routes & Endpoints
+# -----------------------
+@app.get("/funds", response_model=List[MutualFund])
+def get_funds(category: Optional[str] = Query(None)):
+    """Return all funds, optionally filtered by category"""
+    if category:
         filtered = [f for f in FUNDS if f.category.lower() == category.lower()]
         if not filtered:
-            raise HTTPException(status_code = 404, detail = f"No funds found for category: {category}")
+            raise HTTPException(status_code=404, detail="No funds found in that category")
         return filtered
     return FUNDS
 
-@app.get("/calculate", response_model = FutureValueResponse, summary = "Calculate future investment value")
-def get_future_Value(
-    fund_id: str = Query(..., description = "Fund ID from/ funds endpoint"),
-    principal: float = Query(..., gt = 0, description = "Initial investment amount in USD"),
-    years: int = Query(..., gt = 0, le=50, description= "Investment time horizon in years"),
-    ):
-    """
-    Calculates the future value of an investment using continous compounding.
-    
-    Formula: FV = P * e^(r*t)
-    Where r = risk_free_rate + beta * (expected_return - risk_free_rate)  [CAPM]
-    """
-
+@app.get("/funds/{fund_id}", response_model=MutualFund)
+def get_fund(fund_id: str):
+    """Return a single fund by ID"""
     fund = FUNDS_BY_ID.get(fund_id)
     if not fund:
-        raise HTTPException(status_code = 404, detail = f"Fund with ID {fund_id} not found")
-    
-    r = capm_rate(fund.beta, fund.expected_return_rate, RISK_FREE_RATE)
-    fv = calculate_future_value(principal, r, years)
-
-    return FutureValueResponse(
-        fund_name = fund.name,
-        ticker = fund.ticker,
-        principal = principal,
-        years = years,
-        risk_free_rate = RISK_FREE_RATE,
-        beta = fund.beta,
-        expected_return_rate = fund.expected_return_rate,
-        adjusted_rate = round(r, 6), # Round to 6 decimal places for clarity
-        future_value = round(fv, 2) # Round to 2 decimal places for currency format
-    )
-
-@app.get("/funds/{fund_id}", response_model = MutualFund, summary = "Get a single fund by ID")
-def get_fund_by_id(fund_id: str):
-    """ Returns details for a single mutual fund"""
-    fund = FUNDS_BY_ID.get(fund_id)
-    if not fund:
-        raise HTTPException(status_code = 404, detail = f"Fund with ID {fund_id} not found")
+        raise HTTPException(status_code=404, detail="Fund not found")
     return fund
 
+@app.get("/calculate", response_model=FutureValueResponse)
+def get_future_value(
+    fund_id: str = Query(...),
+    principal: float = Query(..., gt=0),
+    years: int = Query(..., gt=0, le=50)
+):
+    """CAPM-based future value calculation"""
+    fund = FUNDS_BY_ID.get(fund_id)
+    if not fund:
+        raise HTTPException(status_code=404, detail="Fund not found")
+
+    adjusted_rate = capm_rate(fund.beta, fund.expected_return_rate)
+    future_value = calculate_future_value(principal, adjusted_rate, years)
+
+    return FutureValueResponse(adjusted_rate=adjusted_rate, future_value=future_value)
+
+@app.post("/simulate", response_model=MonteCarloResponse)
+def post_simulate(req: MonteCarloRequest):
+    """Run Monte Carlo simulation"""
+    fund = FUNDS_BY_ID.get(req.fund_id)
+    if not fund:
+        raise HTTPException(status_code=404, detail="Fund not found")
+
+    # CAPM-adjusted rate used as expected return
+    expected_return = capm_rate(fund.beta, fund.expected_return_rate)
+
+    # Use fund beta as rough proxy for volatility (simplified)
+    volatility = fund.beta * 0.15  # e.g., 15% market volatility scaled by beta
+
+    result = simulate_portfolio(
+        principal=req.principal,
+        contribution=req.contribution,
+        years=req.years,
+        expected_return=expected_return,
+        volatility=volatility,
+        simulations=req.simulations,
+        target=req.target
+    )
+    return result
