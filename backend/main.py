@@ -11,6 +11,7 @@ import csv
 import math
 import os
 from fastapi import FastAPI, Query, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Optional
 
@@ -18,6 +19,14 @@ app = FastAPI(
     title="Mutual Fund Calculator API",
     description="Goldman Sachs Emerging Leaders Technical challenge",
     version="1.0.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:4200"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 """
