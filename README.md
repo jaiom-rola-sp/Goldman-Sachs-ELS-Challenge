@@ -5,3 +5,11 @@ to launch frontend do this:
 1. make sure you have angular installed. 
 2. cd into frontend
 3. then type ng serve into terminal
+
+Run the backend with:
+
+1. Go to the backend folder
+cd backend
+2. Start the server
+
+python -m uvicorn main:app --reload
