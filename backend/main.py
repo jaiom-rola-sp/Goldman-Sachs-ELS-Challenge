@@ -11,6 +11,7 @@ import csv
 import math
 import os
 from fastapi import FastAPI, Query, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Optional
 
@@ -18,6 +19,14 @@ app = FastAPI(
     title="Mutual Fund Calculator API",
     description="Goldman Sachs Emerging Leaders Technical challenge",
     version="1.0.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:4200"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 """
@@ -120,7 +129,10 @@ def get_future_Value(
     if not fund:
         raise HTTPException(status_code = 404, detail = f"Fund with ID {fund_id} not found")
     
-    r = capm_rate(fund.beta, fund.expected_return_rate, RISK_FREE_RATE)
+    # Use fallback when expected return is missing/zero (e.g. Yahoo Finance data gap)
+    expected_return = fund.expected_return_rate if fund.expected_return_rate > 0 else 0.07
+    
+    r = capm_rate(fund.beta, expected_return, RISK_FREE_RATE)
     fv = calculate_future_value(principal, r, years)
 
     return FutureValueResponse(
@@ -130,7 +142,7 @@ def get_future_Value(
         years = years,
         risk_free_rate = RISK_FREE_RATE,
         beta = fund.beta,
-        expected_return_rate = fund.expected_return_rate,
+        expected_return_rate = expected_return,
         adjusted_rate = round(r, 6), # Round to 6 decimal places for clarity
         future_value = round(fv, 2) # Round to 2 decimal places for currency format
     )
