@@ -16,7 +16,7 @@
       
       <!-- Select Fund -->
       <div>
-        <label class="block text-lg font-medium text-slate-700 mb-1">select mutual fund</label>
+        <label class="block text-lg font-medium text-slate-700 mb-1">Select Mutual Fund</label>
         <select [(ngModel)]="selectedFundId" class="w-full border-2 border-slate-400 p-2 rounded-sm text-lg outline-none focus:border-blue-600">
           @for (fund of funds(); track fund.id) {
             <option [value]="fund.id">{{fund.name}} ({{fund.ticker}})</option>
@@ -26,19 +26,19 @@
 
       <!-- Initial Investment -->
       <div>
-        <label class="block text-lg font-medium text-slate-700 mb-1">initial investment ($)</label>
+        <label class="block text-lg font-medium text-slate-700 mb-1">Initial Investment ($)</label>
         <input type="number" [(ngModel)]="principal" class="w-full border-2 border-slate-400 p-2 rounded-sm text-lg outline-none focus:border-blue-600" />
       </div>
 
       <!-- Annual Contribution -->
       <div>
-        <label class="block text-lg font-medium text-slate-700 mb-1">annual contribution ($)</label>
+        <label class="block text-lg font-medium text-slate-700 mb-1">Annual Contribution ($)</label>
         <input type="number" [(ngModel)]="annualContribution" class="w-full border-2 border-slate-400 p-2 rounded-sm text-lg outline-none focus:border-blue-600" />
       </div>
 
       <!-- Investment Duration -->
       <div>
-        <label class="block text-lg font-medium text-slate-700 mb-1">investment duration (years)</label>
+        <label class="block text-lg font-medium text-slate-700 mb-1">Investment Duration (Years)</label>
         <input type="number" [(ngModel)]="years" class="w-full border-2 border-slate-400 p-2 rounded-sm text-lg outline-none focus:border-blue-600" />
       </div>
 
@@ -48,7 +48,7 @@
           (click)="runSimulation()" 
           [disabled]="loading()"
           class="bg-blue-800 text-white px-6 py-2 text-lg font-bold rounded-sm hover:bg-blue-900 disabled:bg-blue-300 transition-colors">
-          calculate
+          Calculate
         </button>
       </div>
 
@@ -61,7 +61,7 @@
         
         <!-- Top Half: Projected Future Value -->
         <div class="mb-8 text-center w-full">
-          <h2 class="text-xl font-medium text-slate-700 mb-2">project future value</h2>
+          <h2 class="text-xl font-medium text-slate-700 mb-2">Projected Future Value</h2>
           
           @if (result() || loading()) {
             <div class="text-[3rem] font-light leading-none text-slate-800">
@@ -80,7 +80,7 @@
           
           <!-- Column 1: Best Case -->
           <div class="flex-1 border-r-2 border-slate-400 flex flex-col justify-between px-1">
-            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">top 10%<br>best case</h3>
+            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">Top 10%<br>Best Case</h3>
             <div class="text-[1.1rem] font-normal text-slate-800">
               @if (result() && !loading()) {
                 {{ result()!.percentile_90 | currency:'USD':'symbol':'1.0-0' }}
@@ -92,7 +92,7 @@
 
           <!-- Column 2: Total Return -->
           <div class="flex-1 border-r-2 border-slate-400 flex flex-col justify-between px-1">
-            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">total<br>returns</h3>
+            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">Total<br>Returns</h3>
             <div class="text-[1.1rem] font-normal text-slate-800">
               @if (totalReturn() !== null && !loading()) {
                 {{ totalReturn() | percent:'1.0-0' }}
@@ -104,7 +104,7 @@
 
           <!-- Column 3: Beta -->
           <div class="flex-1 border-r-2 border-slate-400 flex flex-col justify-between px-1">
-            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">beta</h3>
+            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">Beta</h3>
             <div class="text-[1.1rem] font-normal text-slate-800">
               @if (selectedFund) {
                 {{ selectedFund.beta | number:'1.2-2' }}
@@ -116,7 +116,7 @@
 
           <!-- Column 4: Annual Rate -->
           <div class="flex-1 border-r-2 border-slate-400 flex flex-col justify-between px-1">
-            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">annual<br>rate</h3>
+            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">Annual<br>Rate</h3>
             <div class="text-[1.1rem] font-normal text-slate-800">
               @if (annualRate() !== null && !loading()) {
                 {{ annualRate() | percent:'1.1-1' }}
@@ -128,7 +128,7 @@
 
           <!-- Column 5: Worst Case -->
           <div class="flex-1 flex flex-col justify-between px-1">
-            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">bottom 10%<br>worst case</h3>
+            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">Bottom 10%<br>Worst Case</h3>
             <div class="text-[1.1rem] font-normal text-slate-800">
               @if (result() && !loading()) {
                 {{ result()!.percentile_10 | currency:'USD':'symbol':'1.0-0' }}
