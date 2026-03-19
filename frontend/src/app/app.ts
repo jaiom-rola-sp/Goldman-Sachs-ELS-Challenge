@@ -1,165 +1,97 @@
-import { Component, signal, OnInit } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { provideHttpClient } from '@angular/common/http';
-import { InvestmentService, MutualFund, FutureValueResponse } from './services/investment.service';
+import { CommonModule } from '@angular/common';
+import { ApiService, MutualFund, MonteCarloResponse } from './api.service';
+import { ChartConfiguration, ChartOptions } from 'chart.js';
+import { BaseChartDirective } from 'ng2-charts';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, CommonModule, FormsModule],
+  imports: [RouterOutlet, FormsModule, CommonModule, BaseChartDirective],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
 export class App implements OnInit {
-  protected readonly title = signal('WealthWise');
+  api = inject(ApiService);
   
-  funds: MutualFund[] = [];
-  selectedFundId: string = '';
-  selectedFund: MutualFund | null = null;
-  principal: number = 10000; // Stored in USD for API
-  years: number = 10;
-  result: FutureValueResponse | null = null;
-  isLoading: boolean = false;
-  errorMessage: string = '';
+  funds = signal<MutualFund[]>([]);
+  selectedFundId = signal<string>('');
+  principal = signal<number>(10000);
+  contribution = signal<number>(500);
+  years = signal<number>(10);
+  
+  loading = signal<boolean>(false);
+  result = signal<MonteCarloResponse | null>(null);
 
-  // Currency conversion
-  selectedCurrency = 'USD';
-  displayAmount = 10000;
-  currencies: { code: string; name: string; rate: number }[] = [
-    { code: 'USD', name: 'US Dollar', rate: 1 },
-    { code: 'EUR', name: 'Euro', rate: 0.92 },
-    { code: 'GBP', name: 'British Pound', rate: 0.79 },
-    { code: 'CAD', name: 'Canadian Dollar', rate: 1.36 },
-    { code: 'AUD', name: 'Australian Dollar', rate: 1.53 },
-  ];
-  showLearnMore = false;
-  rule72Result: number | null = null;
+  lineChartData: ChartConfiguration<'line'>['data'] | undefined;
+  lineChartOptions: ChartOptions<'line'> = { responsive: true, plugins: { legend: { display: false } } };
 
-  constructor(private investmentService: InvestmentService) {}
+  barChartData: ChartConfiguration<'bar'>['data'] | undefined;
+  barChartOptions: ChartOptions<'bar'> = { responsive: true, plugins: { legend: { display: false } } };
 
   ngOnInit() {
-    this.loadFunds();
-  }
-
-  loadFunds() {
-    this.investmentService.getFunds().subscribe({
-      next: (funds) => {
-        this.funds = funds;
+    this.api.getFunds().subscribe({
+      next: (f) => {
+        this.funds.set(f);
+        if (f.length > 0) this.selectedFundId.set(f[0].id);
       },
-      error: (error) => {
-        console.error('Error loading funds:', error);
-        this.errorMessage = 'Failed to load mutual funds. Please ensure the backend server is running on http://localhost:8000';
-      }
+      error: (e) => console.error(e)
     });
   }
 
-  onFundChange() {
-    this.selectedFund = this.funds.find(f => f.id === this.selectedFundId) || null;
-    this.errorMessage = '';
-  }
+  runSimulation() {
+    if (!this.selectedFundId()) return;
+    this.loading.set(true);
+    this.api.simulate({
+      fund_id: this.selectedFundId(),
+      principal: this.principal(),
+      contribution: this.contribution(),
+      years: this.years(),
+      simulations: 5000
+    }).subscribe({
+      next: (res) => {
+        this.result.set(res);
+        this.loading.set(false);
 
-  get currentRate(): number {
-    return this.currencies.find(c => c.code === this.selectedCurrency)?.rate ?? 1;
-  }
+        // Map paths to Line Chart
+        if (res.paths && res.paths.length > 0) {
+          const labels = Array.from({length: res.paths[0].length}, (_, i) => `Year ${i}`);
+          const datasets = res.paths.map((path, index) => ({
+            data: path,
+            label: `Path ${index + 1}`,
+            borderColor: 'rgba(54, 162, 235, 0.3)',
+            borderWidth: 1,
+            pointRadius: 0,
+            fill: false
+          }));
+          this.lineChartData = { labels, datasets };
+        }
 
-  get principalUsd(): number {
-    return this.displayAmount / this.currentRate;
-  }
+        // Map final_values to Histogram (Bar Chart)
+        if (res.final_values && res.final_values.length > 0) {
+           const min = Math.min(...res.final_values);
+           const max = Math.max(...res.final_values);
+           const binCount = 30;
+           const binSize = (max - min) / binCount;
+           const bins = new Array(binCount).fill(0);
+           
+           res.final_values.forEach(val => {
+             let binIndex = Math.floor((val - min) / binSize);
+             if (binIndex >= binCount) binIndex = binCount - 1;
+             bins[binIndex]++;
+           });
 
-  onDisplayAmountChange() {
-    this.principal = this.principalUsd;
-  }
-
-  onCurrencyChange() {
-    this.principal = this.principalUsd;
-  }
-
-  formatInCurrency(value: number): string {
-    const formatted = (value * this.currentRate).toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-    const symbols: Record<string, string> = {
-      USD: '$', EUR: '€', GBP: '£', CAD: 'C$', AUD: 'A$',
-    };
-    return (symbols[this.selectedCurrency] ?? '$') + formatted;
-  }
-
-  calculateRule72() {
-    if (!this.result) return null;
-    const rate = this.result.adjusted_rate * 100;
-    return rate > 0 ? (72 / rate).toFixed(1) : null;
-  }
-
-  /** Investment quality: 1-5 stars, green/yellow/red based on projected ROI and rate */
-  getInvestmentRating(): { stars: number; level: 'high' | 'medium' | 'low'; label: string; color: string } | null {
-    if (!this.result) return null;
-    const roi = (this.result.future_value / this.result.principal - 1) * 100;
-    const rate = this.result.adjusted_rate * 100;
-    let stars: number;
-    let level: 'high' | 'medium' | 'low';
-    let label: string;
-    let color: string;
-    if (roi >= 80 || rate >= 7) {
-      stars = 5;
-      level = 'high';
-      label = 'Strong growth potential';
-      color = 'emerald';
-    } else if (roi >= 50 || rate >= 5) {
-      stars = 4;
-      level = 'high';
-      label = 'Good growth potential';
-      color = 'emerald';
-    } else if (roi >= 25 || rate >= 4) {
-      stars = 3;
-      level = 'medium';
-      label = 'Moderate growth potential';
-      color = 'amber';
-    } else if (roi >= 10 || rate >= 2) {
-      stars = 2;
-      level = 'medium';
-      label = 'Modest growth potential';
-      color = 'amber';
-    } else {
-      stars = 1;
-      level = 'low';
-      label = 'Lower growth potential';
-      color = 'red';
-    }
-    return { stars, level, label, color };
-  }
-
-  calculate() {
-    const amount = this.principalUsd;
-    if (!this.selectedFundId || !amount || !this.years) {
-      this.errorMessage = 'Please fill in all fields';
-      return;
-    }
-
-    if (amount <= 0) {
-      this.errorMessage = 'Investment amount must be greater than 0';
-      return;
-    }
-
-    if (this.years <= 0 || this.years > 50) {
-      this.errorMessage = 'Time horizon must be between 1 and 50 years';
-      return;
-    }
-
-    this.isLoading = true;
-    this.errorMessage = '';
-    this.result = null;
-
-    this.investmentService.calculateFutureValue(this.selectedFundId, amount, this.years).subscribe({
-      next: (response) => {
-        this.result = response;
-        this.isLoading = false;
+           const labels = Array.from({length: binCount}, (_, i) => `$${Math.round(min + (i * binSize))}`);
+           this.barChartData = {
+             labels,
+             datasets: [{ data: bins, label: 'Frequency', backgroundColor: 'rgba(75, 192, 192, 0.6)' }]
+           };
+        }
       },
-      error: (error) => {
-        console.error('Error calculating future value:', error);
-        this.errorMessage = 'Failed to calculate future value. Please try again.';
-        this.isLoading = false;
+      error: (e) => {
+        console.error(e);
+        this.loading.set(false);
       }
     });
   }

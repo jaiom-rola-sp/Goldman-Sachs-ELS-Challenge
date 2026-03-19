@@ -1,414 +1,80 @@
-<div class="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50/30 to-teal-50">
-  <!-- Header -->
-  <header class="bg-white/95 backdrop-blur border-b border-gray-200 shadow-sm sticky top-0 z-10">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-4">
-          <!-- Logo -->
-          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-900/20">
-            <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
-              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
-              <path d="M12 8v4"/><path d="m9 10 3 2 3-2"/>
-            </svg>
-          </div>
-          <div>
-            <h1 class="text-xl font-bold text-gray-900 tracking-tight">WealthWise</h1>
-            <p class="text-xs text-gray-600">Financial literacy for everyone</p>
-          </div>
-        </div>
-        <nav class="flex items-center gap-6">
-          <button
-            type="button"
-            (click)="showLearnMore = !showLearnMore"
-            class="text-sm font-medium text-gray-600 hover:text-emerald-600 transition-colors"
-          >
-            {{ showLearnMore ? 'Hide' : 'Learn' }}
-          </button>
-          <a href="#calculator" class="text-sm font-medium text-gray-600 hover:text-emerald-600 transition-colors">Calculator</a>
-        </nav>
-      </div>
-    </div>
-  </header>
-
-  <!-- Learn / Financial Literacy Banner -->
-  @if (showLearnMore) {
-    <div class="bg-emerald-600 text-white">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <h3 class="font-semibold mb-3">Understanding your investments</h3>
-        <div class="grid md:grid-cols-3 gap-4 text-sm">
-          <div class="bg-white/10 rounded-lg p-4">
-            <strong>Beta</strong> — Measures how much a fund moves vs the market. Beta &gt; 1 = more volatile.
-          </div>
-          <div class="bg-white/10 rounded-lg p-4">
-            <strong>CAPM</strong> — Capital Asset Pricing Model. Adjusts expected returns based on risk (beta) and the risk-free rate.
-          </div>
-          <div class="bg-white/10 rounded-lg p-4">
-            <strong>Compound interest</strong> — Earnings on earnings. The longer you invest, the more it accelerates.
-          </div>
-        </div>
-      </div>
-    </div>
-  }
-
-  <!-- Main Content -->
-  <main id="calculator" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-    <div class="text-center mb-10">
-      <h2 class="text-2xl font-bold text-gray-900">Investment Projection Calculator</h2>
-      <p class="text-gray-600 mt-2 max-w-2xl mx-auto">See how your money could grow over time. Free, educational tool — no account required.</p>
-    </div>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-      <!-- Left Panel - Input Form -->
-      <div class="bg-white rounded-xl shadow-lg border border-gray-200 p-8">
-        <div class="mb-8">
-          <h2 class="text-xl font-bold text-gray-900 mb-2">Your Inputs</h2>
-          <p class="text-gray-600 text-sm">Enter your investment details to see projected growth</p>
-        </div>
-
-        <form class="space-y-6">
-          <!-- Mutual Fund Selection -->
-          <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-2">
-              Select Mutual Fund
-            </label>
-            <div class="relative">
-              <select 
-                [(ngModel)]="selectedFundId"
-                name="fundId"
-                (change)="onFundChange()"
-                class="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all appearance-none cursor-pointer hover:border-gray-400"
-              >
-                <option value="">Choose a fund...</option>
-                @for (fund of funds; track fund.id) {
-                  <option [value]="fund.id">{{ fund.name }} ({{ fund.ticker }})</option>
-                }
-              </select>
-              <div class="absolute inset-y-0 right-0 flex items-center px-3 pointer-events-none">
-                <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                </svg>
-              </div>
-            </div>
-            @if (selectedFund) {
-              <div class="mt-3 p-3 bg-emerald-50 rounded-lg border border-emerald-100">
-                <div class="grid grid-cols-2 gap-2 text-sm">
-                  <div>
-                    <span class="text-gray-600">Category:</span>
-                    <span class="ml-2 font-medium text-gray-900">{{ selectedFund.category }}</span>
-                  </div>
-                  <div>
-                    <span class="text-gray-600">Beta:</span>
-                    <span class="ml-2 font-medium text-gray-900">{{ selectedFund.beta }}</span>
-                  </div>
-                </div>
-              </div>
-            }
-          </div>
-
-          <!-- Initial Investment with Currency -->
-          <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-2">
-              Initial Investment Amount
-            </label>
-            <div class="flex gap-2">
-              <div class="relative flex-1">
-                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-500">
-                  @switch (selectedCurrency) {
-                    @case ('USD') { <span>$</span> }
-                    @case ('EUR') { <span>€</span> }
-                    @case ('GBP') { <span>£</span> }
-                    @case ('CAD') { <span>C$</span> }
-                    @case ('AUD') { <span>A$</span> }
-                    @default { <span>$</span> }
-                  }
-                </div>
-                <input
-                  type="number"
-                  [(ngModel)]="displayAmount"
-                  (ngModelChange)="onDisplayAmountChange()"
-                  name="displayAmount"
-                  min="1"
-                  step="100"
-                  placeholder="10,000"
-                  class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all"
-                />
-              </div>
-              <select
-                [(ngModel)]="selectedCurrency"
-                (ngModelChange)="onCurrencyChange()"
-                name="currency"
-                class="px-4 py-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-              >
-                @for (c of currencies; track c.code) {
-                  <option [value]="c.code">{{ c.code }}</option>
-                }
-              </select>
-            </div>
-            <p class="text-xs text-gray-500 mt-1">≈ ${{ principalUsd.toLocaleString('en-US', { maximumFractionDigits: 0 }) }} USD (approximate)</p>
-          </div>
-
-          <!-- Time Horizon -->
-          <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-2">
-              Time Horizon (Years)
-            </label>
-            <input
-              type="number"
-              [(ngModel)]="years"
-              name="years"
-              min="1"
-              max="50"
-              placeholder="10"
-              class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all"
-            />
-            <div class="mt-3">
-              <input
-                type="range"
-                [(ngModel)]="years"
-                name="yearsRange"
-                min="1"
-                max="50"
-                class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
-              />
-              <div class="flex justify-between text-xs text-gray-500 mt-1">
-                <span>1 year</span>
-                <span>50 years</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Calculate Button -->
-          <button
-            type="button"
-            (click)="calculate()"
-            [disabled]="!selectedFundId || principalUsd <= 0 || !years || isLoading"
-            class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-semibold py-4 px-6 rounded-lg hover:from-emerald-700 hover:to-teal-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl"
-          >
-            @if (isLoading) {
-              <span class="flex items-center justify-center">
-                <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                Calculating...
-              </span>
-            } @else {
-              Calculate Future Value
-            }
-          </button>
-
-          @if (errorMessage) {
-            <div class="p-4 bg-red-50 border border-red-200 rounded-lg">
-              <div class="flex items-start">
-                <svg class="w-5 h-5 text-red-600 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path>
-                </svg>
-                <p class="ml-3 text-sm text-red-800">{{ errorMessage }}</p>
-              </div>
-            </div>
-          }
-        </form>
-      </div>
-
-      <!-- Right Panel - Results -->
-      <div class="bg-white rounded-xl shadow-lg border border-gray-200 p-8">
-        @if (result) {
-          <div class="space-y-6">
-            <div class="text-center pb-6 border-b border-gray-200">
-              <h3 class="text-lg font-semibold text-gray-700 mb-2">Projected Future Value</h3>
-              <div class="text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-700">
-                {{ formatInCurrency(result.future_value) }}
-              </div>
-              <p class="text-sm text-gray-600 mt-2">in {{ result.years }} years</p>
-
-              <!-- Investment Quality Rating -->
-              @if (getInvestmentRating(); as rating) {
-                <div class="mt-4 p-4 rounded-xl border-2"
-                  [ngClass]="{
-                    'bg-emerald-50 border-emerald-200': rating.color === 'emerald',
-                    'bg-amber-50 border-amber-200': rating.color === 'amber',
-                    'bg-red-50 border-red-200': rating.color === 'red'
-                  }">
-                  <div class="flex items-center justify-center gap-2 mb-2">
-                    <span class="text-sm font-semibold"
-                      [ngClass]="{
-                        'text-emerald-700': rating.color === 'emerald',
-                        'text-amber-700': rating.color === 'amber',
-                        'text-red-700': rating.color === 'red'
-                      }">
-                      {{ rating.label }}
-                    </span>
-                  </div>
-                  <div class="flex justify-center gap-1">
-                    @for (i of [1,2,3,4,5]; track i) {
-                      <span class="text-xl"
-                        [ngClass]="{
-                          'text-emerald-500': rating.color === 'emerald' && i <= rating.stars,
-                          'text-emerald-200': rating.color === 'emerald' && i > rating.stars,
-                          'text-amber-500': rating.color === 'amber' && i <= rating.stars,
-                          'text-amber-200': rating.color === 'amber' && i > rating.stars,
-                          'text-red-500': rating.color === 'red' && i <= rating.stars,
-                          'text-red-200': rating.color === 'red' && i > rating.stars
-                        }">★</span>
-                    }
-                  </div>
-                  <p class="text-xs text-gray-600 mt-1">{{ rating.stars }}/5</p>
-                </div>
-              }
-            </div>
-
-            <!-- Investment Summary -->
-            <div class="space-y-4">
-              <h4 class="font-semibold text-gray-900 text-lg">Investment Summary</h4>
-              
-              <div class="grid grid-cols-2 gap-4">
-                <div class="p-4 bg-gray-50 rounded-lg">
-                  <p class="text-xs text-gray-600 mb-1">Initial Investment</p>
-                  <p class="text-xl font-bold text-gray-900">{{ formatInCurrency(result.principal) }}</p>
-                </div>
-                <div class="p-4 bg-emerald-50 rounded-lg">
-                  <p class="text-xs text-gray-600 mb-1">Total Gain</p>
-                  <p class="text-xl font-bold text-emerald-600">+{{ formatInCurrency(result.future_value - result.principal) }}</p>
-                </div>
-              </div>
-
-              @if (calculateRule72()) {
-                <div class="p-3 bg-amber-50 rounded-lg border border-amber-200">
-                  <p class="text-xs text-amber-800">
-                    <strong>Rule of 72:</strong> At this rate, your investment could double in approximately <strong>{{ calculateRule72() }} years</strong>.
-                  </p>
-                </div>
-              }
-
-              <div class="p-4 bg-emerald-50 rounded-lg">
-                <div class="flex justify-between items-center">
-                  <span class="text-sm text-gray-700">Return on Investment</span>
-                  <span class="text-2xl font-bold text-emerald-600">{{ ((result.future_value / result.principal - 1) * 100).toFixed(2) }}%</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Fund Details -->
-            <div class="space-y-3 pt-4 border-t border-gray-200">
-              <h4 class="font-semibold text-gray-900">Fund Details</h4>
-              
-              <div class="space-y-2">
-                <div class="flex justify-between py-2">
-                  <span class="text-sm text-gray-600">Fund Name</span>
-                  <span class="text-sm font-medium text-gray-900">{{ result.fund_name }}</span>
-                </div>
-                <div class="flex justify-between py-2">
-                  <span class="text-sm text-gray-600">Ticker</span>
-                  <span class="text-sm font-medium text-gray-900">{{ result.ticker }}</span>
-                </div>
-                <div class="flex justify-between py-2">
-                  <span class="text-sm text-gray-600">Beta</span>
-                  <span class="text-sm font-medium text-gray-900">{{ result.beta }}</span>
-                </div>
-                <div class="flex justify-between py-2">
-                  <span class="text-sm text-gray-600">Expected Return Rate</span>
-                  <span class="text-sm font-medium text-gray-900">{{ (result.expected_return_rate * 100).toFixed(2) }}%</span>
-                </div>
-                <div class="flex justify-between py-2">
-                  <span class="text-sm text-gray-600">Risk-Free Rate</span>
-                  <span class="text-sm font-medium text-gray-900">{{ (result.risk_free_rate * 100).toFixed(2) }}%</span>
-                </div>
-                <div class="flex justify-between py-2 bg-emerald-50 px-3 rounded-lg">
-                  <span class="text-sm font-semibold text-gray-700">CAPM Adjusted Rate</span>
-                  <span class="text-sm font-bold text-emerald-600">{{ (result.adjusted_rate * 100).toFixed(2) }}%</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Formula Info -->
-            <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
-              <p class="text-xs font-semibold text-gray-700 mb-2">Calculation Method</p>
-              <p class="text-xs text-gray-600 leading-relaxed">
-                This calculation uses continuous compounding (FV = P × e<sup>rt</sup>) with the Capital Asset Pricing Model (CAPM) 
-                to adjust the expected return based on the fund's beta and risk-free rate.
-              </p>
-            </div>
-          </div>
-        } @else {
-          <div class="h-full flex items-center justify-center">
-            <div class="text-center">
-              <div class="w-24 h-24 mx-auto mb-6 bg-gradient-to-br from-emerald-100 to-teal-200 rounded-full flex items-center justify-center">
-                <svg class="w-12 h-12 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
-                </svg>
-              </div>
-              <h3 class="text-xl font-semibold text-gray-900 mb-2">Ready to Calculate</h3>
-              <p class="text-gray-600 max-w-sm mx-auto">
-                Select a mutual fund, enter your investment amount and time horizon, then click calculate to see your projected returns.
-              </p>
-            </div>
-          </div>
+<div class="p-8 font-sans max-w-2xl mx-auto">
+  <h1 class="text-3xl font-bold mb-6">Monte Carlo Simulator</h1>
+  
+  <div class="flex flex-col gap-4 mb-8 p-6 border rounded shadow-sm bg-white text-black">
+    
+    <label>
+      <strong class="block mb-1">Select Mutual Fund:</strong>
+      <select [(ngModel)]="selectedFundId" class="border p-2 w-full rounded">
+        @for (fund of funds(); track fund.id) {
+          <option [value]="fund.id">{{fund.name}} ({{fund.ticker}})</option>
         }
-      </div>
+      </select>
+    </label>
+
+    <label>
+      <strong class="block mb-1">Initial Investment ($):</strong>
+      <input type="number" [(ngModel)]="principal" class="border p-2 w-full rounded" />
+    </label>
+
+    <label>
+      <strong class="block mb-1">Annual Contribution ($):</strong>
+      <input type="number" [(ngModel)]="contribution" class="border p-2 w-full rounded" />
+    </label>
+
+    <label>
+      <strong class="block mb-1">Time Horizon (Years):</strong>
+      <input type="number" [(ngModel)]="years" class="border p-2 w-full rounded" />
+    </label>
+
+    <button 
+      (click)="runSimulation()" 
+      [disabled]="loading()"
+      class="bg-blue-600 text-white px-4 py-2 mt-2 rounded font-bold hover:bg-blue-700 disabled:opacity-50">
+      {{ loading() ? 'Simulating...' : 'Run Simulation' }}
+    </button>
+  </div>
+
+  @if (result()) {
+    <div class="p-6 border rounded bg-gray-50 text-black">
+      <h2 class="text-xl font-bold mb-4 border-b pb-2">Results (After {{years()}} Years)</h2>
+      
+      <p class="mb-2">
+        <strong>Expected Median Value:</strong> <br/>
+        <span class="text-2xl font-mono">{{ result()!.median_value | currency:'USD':'symbol':'1.0-0' }}</span>
+      </p>
+      
+      <p class="mb-2 mt-4 text-red-700">
+        <strong>Worst Case (10th Percentile):</strong> <br/>
+        <span class="text-xl font-mono">{{ result()!.percentile_10 | currency:'USD':'symbol':'1.0-0' }}</span>
+      </p>
+      
+      <p class="mt-4 text-green-700">
+        <strong>Best Case (90th Percentile):</strong> <br/>
+        <span class="text-xl font-mono">{{ result()!.percentile_90 | currency:'USD':'symbol':'1.0-0' }}</span>
+      </p>
     </div>
 
-    <!-- Info Cards - Financial Literacy -->
-    <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
-      <div class="bg-white rounded-xl shadow border border-gray-200 p-6 hover:shadow-lg transition-shadow">
-        <div class="flex items-center mb-4">
-          <div class="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center mr-3">
-            <svg class="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
-          </div>
-          <h3 class="font-semibold text-gray-900">CAPM Model</h3>
-        </div>
-        <p class="text-sm text-gray-600">
-          Uses the Capital Asset Pricing Model to adjust returns based on market risk. Understanding risk-adjusted returns helps you make smarter investment choices.
-        </p>
+    @if (lineChartData) {
+      <div class="mt-8 p-6 border rounded bg-white">
+        <h3 class="text-xl font-bold mb-4 border-b pb-2">Simulated Paths (First 100)</h3>
+        <canvas baseChart
+          [data]="lineChartData"
+          [options]="lineChartOptions"
+          [type]="'line'">
+        </canvas>
       </div>
+    }
 
-      <div class="bg-white rounded-xl shadow border border-gray-200 p-6 hover:shadow-lg transition-shadow">
-        <div class="flex items-center mb-4">
-          <div class="w-10 h-10 bg-teal-100 rounded-lg flex items-center justify-center mr-3">
-            <svg class="w-6 h-6 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
-            </svg>
-          </div>
-          <h3 class="font-semibold text-gray-900">Compound Interest</h3>
-        </div>
-        <p class="text-sm text-gray-600">
-          Money earns returns on returns over time. Start early — the power of compounding grows exponentially with each year you stay invested.
-        </p>
+    @if (barChartData) {
+      <div class="mt-8 p-6 border rounded bg-white">
+        <h3 class="text-xl font-bold mb-4 border-b pb-2">Final Outcomes Distribution (All Paths)</h3>
+        <canvas baseChart
+          [data]="barChartData"
+          [options]="barChartOptions"
+          [type]="'bar'">
+        </canvas>
       </div>
-
-      <div class="bg-white rounded-xl shadow border border-gray-200 p-6 hover:shadow-lg transition-shadow">
-        <div class="flex items-center mb-4">
-          <div class="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center mr-3">
-            <svg class="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
-            </svg>
-          </div>
-          <h3 class="font-semibold text-gray-900">Built for Learning</h3>
-        </div>
-        <p class="text-sm text-gray-600">
-          Free educational tool. Explore projections in multiple currencies. No account required — financial literacy should be accessible to everyone.
-        </p>
-      </div>
-    </div>
-  </main>
-
-  <!-- Footer -->
-  <footer class="bg-white border-t border-gray-200 mt-16">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div class="flex flex-col md:flex-row justify-between items-center gap-4">
-        <div>
-          <p class="font-semibold text-gray-900">WealthWise</p>
-          <p class="text-sm text-gray-600">Financial literacy for everyone</p>
-        </div>
-        <div class="text-center md:text-right text-sm text-gray-600">
-          <p>Educational tool only — not financial advice</p>
-          <p class="mt-1 text-xs text-gray-500">
-            Past performance does not guarantee future results. Consult a financial professional for personalized advice.
-          </p>
-        </div>
-      </div>
-      <p class="text-center text-xs text-gray-400 mt-6">&copy; 2026 WealthWise</p>
-    </div>
-  </footer>
+    }
+  }
 </div>
