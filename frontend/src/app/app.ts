@@ -18,11 +18,13 @@ export class App implements OnInit {
   funds = signal<MutualFund[]>([]);
   selectedFundId = signal<string>('');
   principal = signal<number>(10000);
-  contribution = signal<number>(500);
+  annualContribution = signal<number>(6000);
   years = signal<number>(10);
   
   loading = signal<boolean>(false);
   result = signal<MonteCarloResponse | null>(null);
+  totalReturn = signal<number | null>(null);
+  annualRate = signal<number | null>(null);
 
   lineChartData: ChartConfiguration<'line'>['data'] | undefined;
   lineChartOptions: ChartOptions<'line'> = { responsive: true, plugins: { legend: { display: false } } };
@@ -40,18 +42,30 @@ export class App implements OnInit {
     });
   }
 
+  get selectedFund(): MutualFund | undefined {
+    return this.funds().find(f => f.id === this.selectedFundId());
+  }
+
   runSimulation() {
     if (!this.selectedFundId()) return;
     this.loading.set(true);
     this.api.simulate({
       fund_id: this.selectedFundId(),
       principal: this.principal(),
-      contribution: this.contribution(),
+      contribution: this.annualContribution(),
       years: this.years(),
       simulations: 5000
     }).subscribe({
       next: (res) => {
         this.result.set(res);
+        
+        // Calculate dynamic total return and annualized return (CAGR) based on median outcome
+        const prin = this.principal();
+        const totalInvested = prin + (this.annualContribution() * this.years());
+        
+        this.totalReturn.set((res.median_value - prin) / prin);
+        this.annualRate.set(Math.pow(res.median_value / prin, 1 / this.years()) - 1);
+
         this.loading.set(false);
 
         // Map paths to Line Chart

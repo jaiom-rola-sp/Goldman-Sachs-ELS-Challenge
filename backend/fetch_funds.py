@@ -10,7 +10,14 @@ Usage:
 import csv
 import yfinance as yf
 
-TICKERS = ["VFIAX", "FCNTX", "ABNDX", "OTCFX", "DODFX"]
+TICKERS = [
+    "VFIAX", # S&P 500 (Beta ~1.0)
+    "UOPIX", # ProFunds UltraBULL 2x (High Beta ~2.0)
+    "PRMTX", # T. Rowe Tech (High Beta ~1.3)
+    "FCNTX", # Fidelity Contrafund (Beta ~1.1)
+    "VWAHX", # Vanguard Muni Bonds (Low Beta ~0.1)
+    "PRUFX", # T. Rowe Short-Term Bond (Very Low Beta ~0.0)
+]
 
 def fetch_fund(ticker: str, fund_id: str) -> dict:
     info = yf.Ticker(ticker).info
@@ -31,7 +38,7 @@ def main():
         funds.append(fund)
         print(f"  {fund['name']} | beta={fund['beta']} | return={fund['expected_return_rate']}")
 
-    with open("../data/funds.csv", "w", newline="") as f:
+    with open("data/funds.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=["id", "name", "ticker", "category", "expected_return_rate", "beta"])
         writer.writeheader()
         writer.writerows(funds)

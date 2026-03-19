@@ -1,6 +1,7 @@
 id,name,ticker,category,expected_return_rate,beta
 fund_1,Vanguard 500 Index Fund,VFIAX,Unknown,0.0,1.0
-fund_2,Fidelity Contrafund,FCNTX,Unknown,0.0,1.03
-fund_3,American Funds Bond Fund of Amer A,ABNDX,Unknown,0.0,1.0
-fund_4,T. Rowe Price Small-Cap Stock,OTCFX,Unknown,0.0,1.13
-fund_5,Dodge & Cox International Stock Fund,DODFX,Unknown,0.0,1.03
+fund_2,ProFunds UltraNASDAQ-100 Fund,UOPIX,Unknown,0.0,2.35
+fund_3,T. Rowe Price Comm & Tech Investor,PRMTX,Unknown,0.0,1.03
+fund_4,Fidelity Contrafund,FCNTX,Unknown,0.0,1.04
+fund_5,Vanguard High-Yield Tax-Exempt,VWAHX,Unknown,0.0,1.16
+fund_6,T. Rowe Price Growth Stock I,PRUFX,Unknown,0.0,1.14
