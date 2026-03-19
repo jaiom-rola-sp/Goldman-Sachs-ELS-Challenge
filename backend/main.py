@@ -73,7 +73,7 @@ def load_funds():
     with open(DATA_PATH, "r") as f:
         reader = csv.DictReader(f)
         for row in reader:
-            FUNDS.append(MutualFund(
+            FUNDS.append(MutualFund.model_construct(
                 id=row["id"],
                 name=row["name"],
                 ticker=row["ticker"],
@@ -120,7 +120,7 @@ def simulate_portfolio(principal: float, contribution: float, years: int, expect
     if target is not None:
         goal_probability = float(np.mean(np.array(final_values) >= target))
 
-    return MonteCarloResponse(
+    return MonteCarloResponse.model_construct(
         median_value=median_value,
         percentile_10=percentile_10,
         percentile_90=percentile_90,
@@ -164,7 +164,7 @@ def get_future_value(
     adjusted_rate = capm_rate(fund.beta, fund.expected_return_rate)
     future_value = calculate_future_value(principal, adjusted_rate, years)
 
-    return FutureValueResponse(adjusted_rate=adjusted_rate, future_value=future_value)
+    return FutureValueResponse.model_construct(adjusted_rate=adjusted_rate, future_value=future_value)
 
 @app.post("/simulate", response_model=MonteCarloResponse)
 def post_simulate(req: MonteCarloRequest):
