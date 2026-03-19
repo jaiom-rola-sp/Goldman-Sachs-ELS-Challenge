@@ -8,12 +8,21 @@ from typing import List, Optional
 
 import numpy as np
 from fastapi import FastAPI, Query, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 # -----------------------
 # App Initialization
 # -----------------------
 app = FastAPI(title="Mutual Fund Calculator API with Monte Carlo")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], # For dev purposes
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # -----------------------
 # Constants
@@ -50,8 +59,8 @@ class MonteCarloResponse(BaseModel):
     percentile_10: float
     percentile_90: float
     goal_probability: Optional[float] = None
-    # Optional: return all paths for charting
-    # all_paths: Optional[List[List[float]]] = None
+    paths: Optional[List[List[float]]] = None
+    final_values: Optional[List[float]] = None
 
 # -----------------------
 # Data Layer
@@ -91,13 +100,18 @@ def simulate_portfolio(principal: float, contribution: float, years: int, expect
                        volatility: float, simulations: int, target: Optional[float] = None) -> MonteCarloResponse:
     """Monte Carlo simulation for a single fund"""
     final_values = []
+    paths = []
 
-    for _ in range(simulations):
+    for i in range(simulations):
         value = principal
+        path = [value]
         for _ in range(years):
             annual_return = random.normalvariate(expected_return, volatility)
             value = value * (1 + annual_return) + contribution
+            path.append(value)
         final_values.append(value)
+        if i < 100:  # Save first 100 paths for UI charting without crashing the browser
+            paths.append(path)
 
     median_value = float(np.median(final_values))
     percentile_10 = float(np.percentile(final_values, 10))
@@ -110,7 +124,9 @@ def simulate_portfolio(principal: float, contribution: float, years: int, expect
         median_value=median_value,
         percentile_10=percentile_10,
         percentile_90=percentile_90,
-        goal_probability=goal_probability
+        goal_probability=goal_probability,
+        paths=paths,
+        final_values=final_values
     )
 
 # -----------------------
