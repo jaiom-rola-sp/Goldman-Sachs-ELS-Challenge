@@ -25,6 +25,7 @@ export class App implements OnInit {
   result = signal<MonteCarloResponse | null>(null);
   totalReturn = signal<number | null>(null);
   annualRate = signal<number | null>(null);
+  ruleOf72Rate = signal<number>(8);
 
   lineChartData: ChartConfiguration<'line'>['data'] | undefined;
   lineChartOptions: ChartOptions<'line'> = { responsive: true, plugins: { legend: { display: false } } };

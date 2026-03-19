@@ -154,4 +154,57 @@
 
   </main>
 
+  <!-- Extras & Widgets Section -->
+  <section class="max-w-5xl mx-auto mt-16 px-6 pb-24">
+    <div class="w-full border-t-2 border-slate-300 pt-8 mb-8">
+      <h2 class="text-2xl font-light tracking-wide text-slate-700 mb-8">BONUS WIDGETS</h2>
+      
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        
+        <!-- Widget 1: Rule of 72 -->
+        <div class="border-2 border-slate-400 p-6">
+          <h3 class="text-lg font-bold text-slate-800 mb-1">Rule of 72 Calculator</h3>
+          <p class="text-sm text-slate-600 mb-6">Estimate how many years it takes to completely double your investment based on an expected growth rate.</p>
+          <div class="flex gap-4 items-center">
+              <input type="number" [(ngModel)]="ruleOf72Rate" class="border-2 border-slate-400 p-2 w-24 text-center rounded-sm text-lg outline-none focus:border-blue-600" placeholder="%"/>
+              <span class="text-xl font-normal text-slate-800">
+                = {{ (72 / (ruleOf72Rate() || 1)) | number:'1.0-1' }} Years to Double
+              </span>
+          </div>
+        </div>
+
+        <!-- Widget 2: Currency Converter -->
+        <div class="border-2 border-slate-400 p-6">
+          <h3 class="text-lg font-bold text-slate-800 mb-1">Currency Converter</h3>
+          <p class="text-sm text-slate-600 mb-6">See your Median Projected Future Value instantly converted into major global currencies.</p>
+          <div class="flex flex-col gap-2 font-mono text-slate-800 text-lg">
+             <div class="flex justify-between border-b-2 border-slate-200 pb-1"><span>Euro (€):</span> <span>{{ (result()?.median_value || 0) * 0.92 | currency:'EUR':'symbol':'1.0-0' }}</span></div>
+             <div class="flex justify-between border-b-2 border-slate-200 pb-1"><span>British Pound (£):</span> <span>{{ (result()?.median_value || 0) * 0.79 | currency:'GBP':'symbol':'1.0-0' }}</span></div>
+             <div class="flex justify-between"><span>Japanese Yen (¥):</span> <span>{{ (result()?.median_value || 0) * 150 | currency:'JPY':'symbol':'1.0-0' }}</span></div>
+          </div>
+        </div>
+
+        <!-- Widget 3: Financial Literacy Learn Panel -->
+        <div class="border-2 border-slate-400 p-6 md:col-span-2">
+          <h3 class="text-lg font-bold text-slate-800 mb-4">Financial Literacy Learn Panel</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-sm text-slate-700">
+              <div>
+                  <strong class="block text-slate-800 mb-2 border-b-2 border-slate-300 pb-1">What is Beta?</strong>
+                  Think of Beta like a rollercoaster rating. If the overall stock market is a standard ride with a Beta of 1.0, a fund with a 2.0 is an extreme ride. You can double your profits when times are good, but you'll get totally crushed if the market crashes. A Beta under 1 means it's a safer, slower ride.
+              </div>
+              <div>
+                  <strong class="block text-slate-800 mb-2 border-b-2 border-slate-300 pb-1">What is Monte Carlo?</strong>
+                  Instead of just guessing one perfect line into the future, this calculator basically rolls the dice thousands of times. It simulates thousands of "alternate universes" with random good and bad years, giving us a really solid, realistic picture of what might actually happen to our cash over time.
+              </div>
+              <div>
+                  <strong class="block text-slate-800 mb-2 border-b-2 border-slate-300 pb-1">The 10th & 90th Percentiles</strong>
+                  The "Top 10%" is basically the dream scenario where everything goes right. The "Bottom 10%" is our absolute worst-case scenario. Like my business prof always said, a good financial plan is one that makes sure you don't go broke even if you land in that bottom 10%.
+              </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
 </div>
