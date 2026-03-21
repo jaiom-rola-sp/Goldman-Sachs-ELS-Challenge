@@ -38,8 +38,15 @@
 
       <!-- Investment Duration -->
       <div>
-        <label class="block text-lg font-medium text-slate-700 dark:text-slate-300 mb-1">Investment Duration (Years)</label>
-        <input type="number" [(ngModel)]="years" class="w-full border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100" />
+        <label class="block text-lg font-medium text-slate-700 dark:text-slate-300 mb-1">Investment Duration</label>
+        <div class="flex gap-2">
+          <input type="number" [(ngModel)]="durationValue" class="flex-1 border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100" />
+          <select [(ngModel)]="durationUnit" class="w-36 border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
+            <option value="years">Years</option>
+            <option value="months">Months</option>
+            <option value="days">Days</option>
+          </select>
+        </div>
       </div>
 
       <!-- Calculate Button -->
@@ -64,7 +71,7 @@
           <h2 class="text-xl font-medium text-slate-700 dark:text-slate-200 mb-4">Projected Future Value</h2>
 
           @if (result() || loading()) {
-            <div class="text-[3rem] font-light leading-none text-slate-800 dark:text-slate-100">
+            <div class="text-[3rem] font-light leading-none text-slate-400">
               {{ loading() ? '---' : result()!.median_value | currency:'USD':'symbol':'1.0-0' }}
             </div>
           } @else {
@@ -79,40 +86,46 @@
         <div class="w-full text-center mt-2">
 
           <!-- First Row: Middle 3 Metrics -->
-          <div class="flex w-full justify-between gap-3 mb-4">
+          <div class="flex w-full mb-4">
 
             <!-- Column 1: Total Return -->
-            <div class="flex-1 border-r-2 border-slate-400 dark:border-slate-500 flex flex-col justify-between px-3">
-              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-300 mb-2 h-8 flex items-center justify-center">Total Returns</h3>
-              <div class="text-[1.1rem] font-normal text-slate-800 dark:text-slate-100">
+            <div class="flex-1 text-center px-3">
+              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2">Total Returns</h3>
+              <div class="text-[1.1rem] font-normal text-slate-400 dark:text-slate-400">
                 @if (totalReturn() !== null && !loading()) {
                   {{ totalReturn() | percent:'1.0-0' }}
                 } @else {
-                  <span class="text-sm">XX%</span>
+                  <span>XX%</span>
                 }
               </div>
             </div>
 
+            <!-- Divider -->
+            <div class="border-r-2 border-slate-400 dark:border-slate-500"></div>
+
             <!-- Column 2: Beta -->
-            <div class="flex-1 border-r-2 border-slate-400 dark:border-slate-500 flex flex-col justify-between px-3">
-              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-300 mb-2 h-8 flex items-center justify-center">Beta</h3>
-              <div class="text-[1.1rem] font-normal text-slate-800 dark:text-slate-100">
+            <div class="flex-1 text-center px-3">
+              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2">Beta</h3>
+              <div class="text-[1.1rem] font-normal text-slate-400 dark:text-slate-400">
                 @if (selectedFund) {
                   {{ selectedFund.beta | number:'1.2-2' }}
                 } @else {
-                  <span class="text-sm">X.XX</span>
+                  <span>X.XX</span>
                 }
               </div>
             </div>
 
+            <!-- Divider -->
+            <div class="border-r-2 border-slate-400 dark:border-slate-500"></div>
+
             <!-- Column 3: Annual Rate -->
-            <div class="flex-1 flex flex-col justify-between px-3">
-              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-300 mb-2 h-8 flex items-center justify-center">Annual Rate</h3>
-              <div class="text-[1.1rem] font-normal text-slate-800 dark:text-slate-100">
+            <div class="flex-1 text-center px-3">
+              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2">Annual Rate</h3>
+              <div class="text-[1.1rem] font-normal text-slate-400 dark:text-slate-400">
                 @if (annualRate() !== null && !loading()) {
                   {{ annualRate() | percent:'1.1-1' }}
                 } @else {
-                  <span class="text-sm">X.X%</span>
+                  <span>X.X%</span>
                 }
               </div>
             </div>
@@ -120,31 +133,34 @@
           </div>
 
           <!-- Horizontal Divider -->
-          <div class="w-full border-b-2 border-slate-400 dark:border-slate-500 mb-4"></div>
+          <div class="w-full border-b-2 border-slate-400 dark:border-slate-500 mb-6"></div>
 
           <!-- Second Row: Best/Worst Case -->
-          <div class="flex w-full justify-center gap-8">
+          <div class="flex w-full">
 
             <!-- Best Case -->
-            <div class="flex flex-col items-center flex-1 max-w-[200px] border-r-2 border-slate-400 dark:border-slate-500 pr-8">
-              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-300 mb-2 h-8 flex items-center justify-center">Top 10% Best Case</h3>
-              <div class="text-[1.1rem] font-normal text-slate-800 dark:text-slate-100">
+            <div class="flex-1 text-center pr-4">
+              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2">Top 10% Best Case</h3>
+              <div class="text-[1.1rem] font-normal text-slate-400 dark:text-slate-400">
                 @if (result() && !loading()) {
                   {{ result()!.percentile_90 | currency:'USD':'symbol':'1.0-0' }}
                 } @else {
-                  <span class="text-sm">$XX,XXX</span>
+                  <span>$XX,XXX</span>
                 }
               </div>
             </div>
 
+            <!-- Divider -->
+            <div class="border-r-2 border-slate-400 dark:border-slate-500"></div>
+
             <!-- Worst Case -->
-            <div class="flex flex-col items-center flex-1 max-w-[200px] pl-8">
-              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-300 mb-2 h-8 flex items-center justify-center">Bottom 10% Worst Case</h3>
-              <div class="text-[1.1rem] font-normal text-slate-800 dark:text-slate-100">
+            <div class="flex-1 text-center pl-4">
+              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2">Bottom 10% Worst Case</h3>
+              <div class="text-[1.1rem] font-normal text-slate-400 dark:text-slate-400">
                 @if (result() && !loading()) {
                   {{ result()!.percentile_10 | currency:'USD':'symbol':'1.0-0' }}
                 } @else {
-                  <span class="text-sm">$XX,XXX</span>
+                  <span>$XX,XXX</span>
                 }
               </div>
             </div>
@@ -195,9 +211,9 @@
           </div>
         </div>
 
-        <!-- Widget 3: Financial Literacy Learn Panel -->
+        <!-- Widget 3: Financial Literacy Terminologies -->
         <div class="border-2 border-slate-400 dark:border-slate-500 p-6 md:col-span-2 bg-white dark:bg-gray-800 transition-colors duration-300 rounded-sm">
-          <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4">Financial Literacy Learn Panel</h3>
+          <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4">Financial Literacy Terminologies</h3>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-sm text-slate-700 dark:text-slate-300">
               <div>
                   <strong class="block text-slate-800 dark:text-slate-100 mb-2 border-b-2 border-slate-300 dark:border-slate-600 pb-1">What is Beta?</strong>

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ThemeService } from './services/theme.service';
@@ -21,7 +21,16 @@ export class App implements OnInit {
   selectedFundId = signal<string>('');
   principal = signal<number>(10000);
   annualContribution = signal<number>(6000);
-  years = signal<number>(10);
+  durationValue = signal<number>(10);
+  durationUnit = signal<'years' | 'months' | 'days'>('years');
+  years = computed(() => {
+    const v = this.durationValue();
+    switch (this.durationUnit()) {
+      case 'months': return v / 12;
+      case 'days': return v / 365;
+      default: return v;
+    }
+  });
 
   loading = signal<boolean>(false);
   result = signal<MonteCarloResponse | null>(null);

@@ -50,7 +50,7 @@ class MonteCarloRequest(BaseModel):
     fund_id: str
     principal: float
     contribution: float = 0
-    years: int
+    years: float
     simulations: int = 5000
     target: Optional[float] = None  # optional target for probability
 
@@ -96,18 +96,24 @@ def calculate_future_value(principal: float, rate: float, years: int) -> float:
     """Continuous compounding FV = P * e^(r*t)"""
     return principal * math.exp(rate * years)
 
-def simulate_portfolio(principal: float, contribution: float, years: int, expected_return: float,
+def simulate_portfolio(principal: float, contribution: float, years: float, expected_return: float,
                        volatility: float, simulations: int, target: Optional[float] = None) -> MonteCarloResponse:
     """Monte Carlo simulation for a single fund"""
     final_values = []
     paths = []
+    whole_years = int(years)
+    frac = years - whole_years
 
     for i in range(simulations):
         value = principal
         path = [value]
-        for _ in range(years):
+        for _ in range(whole_years):
             annual_return = random.normalvariate(expected_return, volatility)
             value = value * (1 + annual_return) + contribution
+            path.append(value)
+        if frac > 0:
+            annual_return = random.normalvariate(expected_return, volatility)
+            value = value * (1 + annual_return * frac) + contribution * frac
             path.append(value)
         final_values.append(value)
         if i < 100:  # Save first 100 paths for UI charting without crashing the browser
