@@ -1,10 +1,10 @@
-<div class="font-sans text-gray-800 bg-white min-h-screen">
+<div class="font-sans text-gray-800 dark:text-gray-100 bg-white dark:bg-gray-900 min-h-screen transition-colors duration-300">
   
   <!-- Header -->
-  <header class="flex items-center p-6 border-b-2 border-slate-300">
-    <img src="/download.png" alt="Goldman Sachs" class="h-12 object-contain" />
+  <header class="flex items-center p-6 border-b-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-gray-800 transition-colors duration-300">
+<img src="/download.png" alt="Goldman Sachs" class="h-12 object-contain mix-blend-multiply dark:invert dark:mix-blend-screen" />
     <div class="flex-1 text-center pr-[120px]">
-      <h1 class="text-3xl font-light tracking-wide text-slate-700">MUTUAL FUND CALCULATOR</h1>
+      <h1 class="text-3xl font-light tracking-wide text-slate-700 dark:text-slate-200">MUTUAL FUND CALCULATOR</h1>
     </div>
   </header>
 
@@ -16,8 +16,8 @@
       
       <!-- Select Fund -->
       <div>
-        <label class="block text-lg font-medium text-slate-700 mb-1">Select Mutual Fund</label>
-        <select [(ngModel)]="selectedFundId" class="w-full border-2 border-slate-400 p-2 rounded-sm text-lg outline-none focus:border-blue-600">
+        <label class="block text-lg font-medium text-slate-700 dark:text-slate-300 mb-1">Select Mutual Fund</label>
+        <select [(ngModel)]="selectedFundId" class="w-full border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
           @for (fund of funds(); track fund.id) {
             <option [value]="fund.id">{{fund.name}} ({{fund.ticker}})</option>
           }
@@ -26,20 +26,20 @@
 
       <!-- Initial Investment -->
       <div>
-        <label class="block text-lg font-medium text-slate-700 mb-1">Initial Investment ($)</label>
-        <input type="number" [(ngModel)]="principal" class="w-full border-2 border-slate-400 p-2 rounded-sm text-lg outline-none focus:border-blue-600" />
+        <label class="block text-lg font-medium text-slate-700 dark:text-slate-300 mb-1">Initial Investment ($)</label>
+        <input type="number" [(ngModel)]="principal" class="w-full border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100" />
       </div>
 
       <!-- Annual Contribution -->
       <div>
-        <label class="block text-lg font-medium text-slate-700 mb-1">Annual Contribution ($)</label>
-        <input type="number" [(ngModel)]="annualContribution" class="w-full border-2 border-slate-400 p-2 rounded-sm text-lg outline-none focus:border-blue-600" />
+        <label class="block text-lg font-medium text-slate-700 dark:text-slate-300 mb-1">Annual Contribution ($)</label>
+        <input type="number" [(ngModel)]="annualContribution" class="w-full border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100" />
       </div>
 
       <!-- Investment Duration -->
       <div>
-        <label class="block text-lg font-medium text-slate-700 mb-1">Investment Duration (Years)</label>
-        <input type="number" [(ngModel)]="years" class="w-full border-2 border-slate-400 p-2 rounded-sm text-lg outline-none focus:border-blue-600" />
+        <label class="block text-lg font-medium text-slate-700 dark:text-slate-300 mb-1">Investment Duration (Years)</label>
+        <input type="number" [(ngModel)]="years" class="w-full border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100" />
       </div>
 
       <!-- Calculate Button -->
@@ -47,7 +47,7 @@
         <button 
           (click)="runSimulation()" 
           [disabled]="loading()"
-          class="bg-blue-800 text-white px-6 py-2 text-lg font-bold rounded-sm hover:bg-blue-900 disabled:bg-blue-300 transition-colors">
+          class="bg-blue-800 dark:bg-blue-600 text-white px-6 py-2 text-lg font-bold rounded-sm hover:bg-blue-900 dark:hover:bg-blue-700 disabled:bg-blue-300 dark:disabled:bg-blue-400 transition-colors">
           Calculate
         </button>
       </div>
@@ -57,14 +57,14 @@
     <!-- Right Column (Results Card) -->
     <div class="w-full md:w-1/2">
       <!-- Standard Card matching Wireframe -->
-      <div class="border-2 border-slate-400 p-8 flex flex-col items-center">
+      <div class="border-2 border-slate-400 dark:border-slate-500 p-8 flex flex-col items-center bg-white dark:bg-gray-800 transition-colors duration-300">
         
         <!-- Top Half: Projected Future Value -->
         <div class="mb-8 text-center w-full">
-          <h2 class="text-xl font-medium text-slate-700 mb-2">Projected Future Value</h2>
+          <h2 class="text-xl font-medium text-slate-700 dark:text-slate-200 mb-2">Projected Future Value</h2>
           
           @if (result() || loading()) {
-            <div class="text-[3rem] font-light leading-none text-slate-800">
+            <div class="text-[3rem] font-light leading-none text-slate-800 dark:text-slate-100">
               {{ loading() ? '---' : result()!.median_value | currency:'USD':'symbol':'1.0-0' }}
             </div>
           } @else {
@@ -73,15 +73,15 @@
         </div>
 
         <!-- Divider Line -->
-        <div class="w-full border-b-2 border-slate-400 mb-8"></div>
+        <div class="w-full border-b-2 border-slate-400 dark:border-slate-500 mb-8"></div>
 
         <!-- Bottom Half: 5 Column Stats -->
         <div class="flex w-full justify-between gap-1 text-center mt-2">
           
           <!-- Column 1: Best Case -->
-          <div class="flex-1 border-r-2 border-slate-400 flex flex-col justify-between px-1">
-            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">Top 10%<br>Best Case</h3>
-            <div class="text-[1.1rem] font-normal text-slate-800">
+          <div class="flex-1 border-r-2 border-slate-400 dark:border-slate-500 flex flex-col justify-between px-1">
+            <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-300 mb-2 h-10 flex items-end justify-center">Top 10%<br>Best Case</h3>
+            <div class="text-[1.1rem] font-normal text-slate-800 dark:text-slate-100">
               @if (result() && !loading()) {
                 {{ result()!.percentile_90 | currency:'USD':'symbol':'1.0-0' }}
               } @else {
@@ -91,9 +91,9 @@
           </div>
 
           <!-- Column 2: Total Return -->
-          <div class="flex-1 border-r-2 border-slate-400 flex flex-col justify-between px-1">
-            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">Total<br>Returns</h3>
-            <div class="text-[1.1rem] font-normal text-slate-800">
+          <div class="flex-1 border-r-2 border-slate-400 dark:border-slate-500 flex flex-col justify-between px-1">
+            <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-300 mb-2 h-10 flex items-end justify-center">Total<br>Returns</h3>
+            <div class="text-[1.1rem] font-normal text-slate-800 dark:text-slate-100">
               @if (totalReturn() !== null && !loading()) {
                 {{ totalReturn() | percent:'1.0-0' }}
               } @else {
@@ -103,9 +103,9 @@
           </div>
 
           <!-- Column 3: Beta -->
-          <div class="flex-1 border-r-2 border-slate-400 flex flex-col justify-between px-1">
-            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">Beta</h3>
-            <div class="text-[1.1rem] font-normal text-slate-800">
+          <div class="flex-1 border-r-2 border-slate-400 dark:border-slate-500 flex flex-col justify-between px-1">
+            <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-300 mb-2 h-10 flex items-end justify-center">Beta</h3>
+            <div class="text-[1.1rem] font-normal text-slate-800 dark:text-slate-100">
               @if (selectedFund) {
                 {{ selectedFund.beta | number:'1.2-2' }}
               } @else {
@@ -115,9 +115,9 @@
           </div>
 
           <!-- Column 4: Annual Rate -->
-          <div class="flex-1 border-r-2 border-slate-400 flex flex-col justify-between px-1">
-            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">Annual<br>Rate</h3>
-            <div class="text-[1.1rem] font-normal text-slate-800">
+          <div class="flex-1 border-r-2 border-slate-400 dark:border-slate-500 flex flex-col justify-between px-1">
+            <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-300 mb-2 h-10 flex items-end justify-center">Annual<br>Rate</h3>
+            <div class="text-[1.1rem] font-normal text-slate-800 dark:text-slate-100">
               @if (annualRate() !== null && !loading()) {
                 {{ annualRate() | percent:'1.1-1' }}
               } @else {
@@ -128,8 +128,8 @@
 
           <!-- Column 5: Worst Case -->
           <div class="flex-1 flex flex-col justify-between px-1">
-            <h3 class="text-xs leading-tight text-slate-700 mb-2 h-10 flex items-end justify-center">Bottom 10%<br>Worst Case</h3>
-            <div class="text-[1.1rem] font-normal text-slate-800">
+            <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-300 mb-2 h-10 flex items-end justify-center">Bottom 10%<br>Worst Case</h3>
+            <div class="text-[1.1rem] font-normal text-slate-800 dark:text-slate-100">
               @if (result() && !loading()) {
                 {{ result()!.percentile_10 | currency:'USD':'symbol':'1.0-0' }}
               } @else {
@@ -144,8 +144,8 @@
 
       <!-- Keep charts below if they exist -->
       @if (lineChartData) {
-        <div class="mt-8 border-2 border-slate-400 p-4 bg-white">
-          <h3 class="text-lg font-bold mb-2 text-center text-slate-700">Simulated Paths</h3>
+        <div class="mt-8 border-2 border-slate-400 dark:border-slate-500 p-4 bg-white dark:bg-gray-800 transition-colors duration-300">
+          <h3 class="text-lg font-bold mb-2 text-center text-slate-700 dark:text-slate-200">Simulated Paths</h3>
           <canvas baseChart [data]="lineChartData" [options]="lineChartOptions" [type]="'line'"></canvas>
         </div>
       }
@@ -156,46 +156,46 @@
 
   <!-- Extras & Widgets Section -->
   <section class="max-w-5xl mx-auto mt-16 px-6 pb-24">
-    <div class="w-full border-t-2 border-slate-300 pt-8 mb-8">      
+    <div class="w-full border-t-2 border-slate-300 dark:border-slate-600 pt-8 mb-8">      
       <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
         
         <!-- Widget 1: Rule of 72 -->
-        <div class="border-2 border-slate-400 p-6">
-          <h3 class="text-lg font-bold text-slate-800 mb-1">Rule of 72 Calculator</h3>
-          <p class="text-sm text-slate-600 mb-6">Estimate how many years it takes to completely double your investment based on an expected growth rate.</p>
+        <div class="border-2 border-slate-400 dark:border-slate-500 p-6 bg-white dark:bg-gray-800 transition-colors duration-300">
+          <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 mb-1">Rule of 72 Calculator</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-300 mb-6">Estimate how many years it takes to completely double your investment based on an expected growth rate.</p>
           <div class="flex gap-4 items-center">
-              <input type="number" [(ngModel)]="ruleOf72Rate" class="border-2 border-slate-400 p-2 w-24 text-center rounded-sm text-lg outline-none focus:border-blue-600" placeholder="%"/>
-              <span class="text-xl font-normal text-slate-800">
+              <input type="number" [(ngModel)]="ruleOf72Rate" class="border-2 border-slate-400 dark:border-slate-500 p-2 w-24 text-center rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100" placeholder="%"/>
+              <span class="text-xl font-normal text-slate-800 dark:text-slate-100">
                 = {{ (72 / (ruleOf72Rate() || 1)) | number:'1.0-1' }} Years to Double
               </span>
           </div>
         </div>
 
         <!-- Widget 2: Currency Converter -->
-        <div class="border-2 border-slate-400 p-6">
-          <h3 class="text-lg font-bold text-slate-800 mb-1">Currency Converter</h3>
-          <p class="text-sm text-slate-600 mb-6">See your Median Projected Future Value instantly converted into major global currencies.</p>
-          <div class="flex flex-col gap-2 font-mono text-slate-800 text-lg">
-             <div class="flex justify-between border-b-2 border-slate-200 pb-1"><span>Euro (€):</span> <span>{{ (result()?.median_value || 0) * 0.92 | currency:'EUR':'symbol':'1.0-0' }}</span></div>
-             <div class="flex justify-between border-b-2 border-slate-200 pb-1"><span>British Pound (£):</span> <span>{{ (result()?.median_value || 0) * 0.79 | currency:'GBP':'symbol':'1.0-0' }}</span></div>
+        <div class="border-2 border-slate-400 dark:border-slate-500 p-6 bg-white dark:bg-gray-800 transition-colors duration-300">
+          <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 mb-1">Currency Converter</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-300 mb-6">See your Median Projected Future Value instantly converted into major global currencies.</p>
+          <div class="flex flex-col gap-2 font-mono text-slate-800 dark:text-slate-100 text-lg">
+             <div class="flex justify-between border-b-2 border-slate-200 dark:border-slate-600 pb-1"><span>Euro (€):</span> <span>{{ (result()?.median_value || 0) * 0.92 | currency:'EUR':'symbol':'1.0-0' }}</span></div>
+             <div class="flex justify-between border-b-2 border-slate-200 dark:border-slate-600 pb-1"><span>British Pound (£):</span> <span>{{ (result()?.median_value || 0) * 0.79 | currency:'GBP':'symbol':'1.0-0' }}</span></div>
              <div class="flex justify-between"><span>Japanese Yen (¥):</span> <span>{{ (result()?.median_value || 0) * 150 | currency:'JPY':'symbol':'1.0-0' }}</span></div>
           </div>
         </div>
 
         <!-- Widget 3: Financial Literacy Learn Panel -->
         <div class="border-2 border-slate-400 p-6 md:col-span-2">
-          <h3 class="text-lg font-bold text-slate-800 mb-4">Financial Literacy Learn Panel</h3>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-sm text-slate-700">
+          <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4">Financial Literacy Learn Panel</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-sm text-slate-700 dark:text-slate-300">
               <div>
-                  <strong class="block text-slate-800 mb-2 border-b-2 border-slate-300 pb-1">What is Beta?</strong>
+                  <strong class="block text-slate-800 dark:text-slate-100 mb-2 border-b-2 border-slate-300 dark:border-slate-600 pb-1">What is Beta?</strong>
                   Think of Beta like a rollercoaster rating. If the overall stock market is a standard ride with a Beta of 1.0, a fund with a 2.0 is an extreme ride. You can double your profits when times are good, but you'll get totally crushed if the market crashes. A Beta under 1 means it's a safer, slower ride.
               </div>
               <div>
-                  <strong class="block text-slate-800 mb-2 border-b-2 border-slate-300 pb-1">What is Monte Carlo?</strong>
+                  <strong class="block text-slate-800 dark:text-slate-100 mb-2 border-b-2 border-slate-300 dark:border-slate-600 pb-1">What is Monte Carlo?</strong>
                   Instead of just guessing one perfect line into the future, this calculator basically rolls the dice thousands of times. It simulates thousands of "alternate universes" with random good and bad years, giving us a really solid, realistic picture of what might actually happen to our cash over time.
               </div>
               <div>
-                  <strong class="block text-slate-800 mb-2 border-b-2 border-slate-300 pb-1">The 10th & 90th Percentiles</strong>
+                  <strong class="block text-slate-800 dark:text-slate-100 mb-2 border-b-2 border-slate-300 dark:border-slate-600 pb-1">The 10th & 90th Percentiles</strong>
                   The "Top 10%" is basically the dream scenario where everything goes right. The "Bottom 10%" is our absolute worst-case scenario. Like my business prof always said, a good financial plan is one that makes sure you don't go broke even if you land in that bottom 10%.
               </div>
           </div>
@@ -204,5 +204,23 @@
       </div>
     </div>
   </section>
+
+  <!-- Theme Toggle Button -->
+  <button
+    (click)="toggleDarkMode()"
+    class="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-yellow-400 dark:bg-gray-800 border-2 border-gray-300 dark:border-gray-600 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-110 z-50 flex items-center justify-center"
+    [attr.aria-label]="isDarkMode() ? 'Switch to light mode' : 'Switch to dark mode'"
+    title="{{ isDarkMode() ? 'Switch to light mode' : 'Switch to dark mode' }}">
+
+    <!-- Sun Icon (when dark mode is ON) -->
+    <svg *ngIf="isDarkMode()" class="w-8 h-8 text-yellow-400" fill="currentColor" viewBox="0 0 24 24">
+      <path d="M12 3V1m0 22v-2m9-9h2M1 12h2m15.364-6.364l1.414-1.414M4.222 19.778l1.414-1.414m12.728 0l1.414 1.414M4.222 4.222l1.414 1.414M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+    </svg>
+
+    <!-- Moon Icon (when light mode is ON) -->
+    <svg *ngIf="!isDarkMode()" class="w-8 h-8 text-gray-700" fill="currentColor" viewBox="0 0 24 24">
+      <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+    </svg>
+  </button>
 
 </div>

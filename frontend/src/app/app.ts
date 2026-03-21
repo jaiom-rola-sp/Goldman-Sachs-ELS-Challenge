@@ -1,26 +1,28 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, OnInit, inject, signal, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { ThemeService } from './services/theme.service';
 import { ApiService, MutualFund, MonteCarloResponse } from './api.service';
 import { ChartConfiguration, ChartOptions } from 'chart.js';
 import { BaseChartDirective } from 'ng2-charts';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, FormsModule, CommonModule, BaseChartDirective],
+  imports: [FormsModule, CommonModule, BaseChartDirective],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
 export class App implements OnInit {
   api = inject(ApiService);
-  
+  cdr = inject(ChangeDetectorRef);
+  themeService = inject(ThemeService);
+
   funds = signal<MutualFund[]>([]);
   selectedFundId = signal<string>('');
   principal = signal<number>(10000);
   annualContribution = signal<number>(6000);
   years = signal<number>(10);
-  
+
   loading = signal<boolean>(false);
   result = signal<MonteCarloResponse | null>(null);
   totalReturn = signal<number | null>(null);
@@ -47,6 +49,14 @@ export class App implements OnInit {
     return this.funds().find(f => f.id === this.selectedFundId());
   }
 
+  isDarkMode() {
+    return this.themeService.isDarkMode();
+  }
+
+  toggleDarkMode() {
+    this.themeService.toggleTheme();
+  }
+
   runSimulation() {
     if (!this.selectedFundId()) return;
     this.loading.set(true);
@@ -59,11 +69,11 @@ export class App implements OnInit {
     }).subscribe({
       next: (res) => {
         this.result.set(res);
-        
+
         // Calculate dynamic total return and annualized return (CAGR) based on median outcome
         const prin = this.principal();
         const totalInvested = prin + (this.annualContribution() * this.years());
-        
+
         this.totalReturn.set((res.median_value - prin) / prin);
         this.annualRate.set(Math.pow(res.median_value / prin, 1 / this.years()) - 1);
 
@@ -90,7 +100,7 @@ export class App implements OnInit {
            const binCount = 30;
            const binSize = (max - min) / binCount;
            const bins = new Array(binCount).fill(0);
-           
+
            res.final_values.forEach(val => {
              let binIndex = Math.floor((val - min) / binSize);
              if (binIndex >= binCount) binIndex = binCount - 1;
