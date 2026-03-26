@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal, computed, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { firstValueFrom } from 'rxjs';
 import { ThemeService } from './services/theme.service';
 import { ApiService, MutualFund, MonteCarloResponse } from './api.service';
 import { ChartConfiguration, ChartOptions } from 'chart.js';
@@ -31,6 +32,57 @@ export class App implements OnInit {
       default: return v;
     }
   });
+
+  principalCurrency = signal<string>('USD');
+  contributionCurrency = signal<string>('USD');
+  private cachedRates: Record<string, number> | null = null;
+
+  readonly currencies = [
+    { code: 'USD', symbol: '$', label: 'USD ($)' },
+    { code: 'EUR', symbol: '€', label: 'EUR (€)' },
+    { code: 'GBP', symbol: '£', label: 'GBP (£)' },
+    { code: 'JPY', symbol: '¥', label: 'JPY (¥)' },
+  ];
+
+  currencySymbol = computed(() => this.symbolFor(this.principalCurrency()));
+  contributionCurrencySymbol = computed(() => this.symbolFor(this.contributionCurrency()));
+
+  symbolFor(code: string): string {
+    return this.currencies.find(c => c.code === code)?.symbol ?? '$';
+  }
+
+  principalError = signal<string>('');
+  contributionError = signal<string>('');
+  durationError = signal<string>('');
+
+  private validateAmount(raw: string): string {
+    if (raw === '' || raw === null) return 'Required.';
+    const num = parseFloat(raw);
+    if (isNaN(num)) return 'Must be a number.';
+    if (num < 0) return 'Must be 0 or greater.';
+    const decimals = raw.includes('.') ? raw.split('.')[1].length : 0;
+    if (decimals > 2) return `Max 2 decimal places (e.g. ${num.toFixed(2)}).`;
+    return '';
+  }
+
+  onPrincipalBlur(event: FocusEvent) {
+    const val = (event.target as HTMLInputElement).value;
+    this.principalError.set(this.validateAmount(val));
+  }
+
+  onContributionBlur(event: FocusEvent) {
+    const val = (event.target as HTMLInputElement).value;
+    this.contributionError.set(this.validateAmount(val));
+  }
+
+  onDurationBlur(event: FocusEvent) {
+    const raw = (event.target as HTMLInputElement).value;
+    if (raw === '') { this.durationError.set('Required.'); return; }
+    const num = parseFloat(raw);
+    if (isNaN(num)) { this.durationError.set('Must be a number.'); return; }
+    if (num <= 0) { this.durationError.set('Must be greater than 0.'); return; }
+    this.durationError.set('');
+  }
 
   loading = signal<boolean>(false);
   result = signal<MonteCarloResponse | null>(null);
@@ -66,13 +118,41 @@ export class App implements OnInit {
     this.themeService.toggleTheme();
   }
 
-  runSimulation() {
+  private async getRates(): Promise<Record<string, number>> {
+    if (this.cachedRates) return this.cachedRates;
+    const res = await firstValueFrom(this.api.getExchangeRates());
+    this.cachedRates = res.rates;
+    return res.rates;
+  }
+
+  private toUSD(amount: number, currency: string, rates: Record<string, number>): number {
+    if (currency === 'USD') return amount;
+    return amount / rates[currency];
+  }
+
+  async runSimulation() {
     if (!this.selectedFundId()) return;
     this.loading.set(true);
+
+    let principalUSD = this.principal();
+    let contributionUSD = this.annualContribution();
+
+    if (this.principalCurrency() !== 'USD' || this.contributionCurrency() !== 'USD') {
+      try {
+        const rates = await this.getRates();
+        principalUSD = this.toUSD(this.principal(), this.principalCurrency(), rates);
+        contributionUSD = this.toUSD(this.annualContribution(), this.contributionCurrency(), rates);
+      } catch (e) {
+        console.error('Failed to fetch exchange rates', e);
+        this.loading.set(false);
+        return;
+      }
+    }
+
     this.api.simulate({
       fund_id: this.selectedFundId(),
-      principal: this.principal(),
-      contribution: this.annualContribution(),
+      principal: principalUSD,
+      contribution: contributionUSD,
       years: this.years(),
       simulations: 5000
     }).subscribe({

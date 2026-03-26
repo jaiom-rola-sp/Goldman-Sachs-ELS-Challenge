@@ -43,4 +43,8 @@ export class ApiService {
   simulate(request: MonteCarloRequest): Observable<MonteCarloResponse> {
     return this.http.post<MonteCarloResponse>(`${this.baseUrl}/simulate`, request);
   }
+
+  getExchangeRates(): Observable<{ rates: Record<string, number> }> {
+    return this.http.get<{ rates: Record<string, number> }>('https://open.er-api.com/v6/latest/USD');
+  }
 }
