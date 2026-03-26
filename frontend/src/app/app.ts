@@ -1,15 +1,14 @@
-import { Component, OnInit, inject, signal, computed, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, ChangeDetectorRef, PLATFORM_ID } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { ThemeService } from './services/theme.service';
 import { ApiService, MutualFund, MonteCarloResponse } from './api.service';
-import { ChartConfiguration, ChartOptions } from 'chart.js';
-import { BaseChartDirective } from 'ng2-charts';
 
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, CommonModule, BaseChartDirective],
+  imports: [FormsModule, CommonModule],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
@@ -90,11 +89,11 @@ export class App implements OnInit {
   annualRate = signal<number | null>(null);
   ruleOf72Rate = signal<number>(8);
 
-  lineChartData: ChartConfiguration<'line'>['data'] | undefined;
-  lineChartOptions: ChartOptions<'line'> = { responsive: true, plugins: { legend: { display: false } } };
-
-  barChartData: ChartConfiguration<'bar'>['data'] | undefined;
-  barChartOptions: ChartOptions<'bar'> = { responsive: true, plugins: { legend: { display: false } } };
+  chartExpanded = false;
+  hasChart = false;
+  private platformId = inject(PLATFORM_ID);
+  private plotlyTraces: any[] = [];
+  private plotlyLayout: any = {};
 
   ngOnInit() {
     this.api.getFunds().subscribe({
@@ -116,6 +115,19 @@ export class App implements OnInit {
 
   toggleDarkMode() {
     this.themeService.toggleTheme();
+  }
+
+  openExpanded() {
+    this.chartExpanded = true;
+    setTimeout(() => this.renderChart('plotly-modal', true), 0);
+  }
+
+  private async renderChart(elementId: string, expanded = false) {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    const Plotly = await import('plotly.js-dist-min');
+    Plotly.newPlot(el, this.plotlyTraces, { ...this.plotlyLayout, height: expanded ? 500 : 280, autosize: true }, { responsive: true, displaylogo: false });
   }
 
   private async getRates(): Promise<Record<string, number>> {
@@ -168,39 +180,34 @@ export class App implements OnInit {
 
         this.loading.set(false);
 
-        // Map paths to Line Chart
         if (res.paths && res.paths.length > 0) {
-          const labels = Array.from({length: res.paths[0].length}, (_, i) => `Year ${i}`);
-          const datasets = res.paths.map((path, index) => ({
-            data: path,
-            label: `Path ${index + 1}`,
-            borderColor: 'rgba(54, 162, 235, 0.3)',
-            borderWidth: 1,
-            pointRadius: 0,
-            fill: false
+          const xLabels = Array.from({ length: res.paths[0].length }, (_, i) => i);
+          const maxYear = xLabels[xLabels.length - 1];
+          const allValues = res.paths.flat();
+          const minY = Math.min(...allValues);
+          const maxY = Math.max(...allValues);
+
+          this.plotlyTraces = res.paths.map((path) => ({
+            x: xLabels,
+            y: path,
+            type: 'scatter' as const,
+            mode: 'lines' as const,
+            line: { color: 'rgba(54,162,235,0.15)', width: 1 },
+            hovertemplate: 'Year %{x}<br>$%{y:,.0f}<extra></extra>',
+            showlegend: false,
           }));
-          this.lineChartData = { labels, datasets };
-        }
 
-        // Map final_values to Histogram (Bar Chart)
-        if (res.final_values && res.final_values.length > 0) {
-           const min = Math.min(...res.final_values);
-           const max = Math.max(...res.final_values);
-           const binCount = 30;
-           const binSize = (max - min) / binCount;
-           const bins = new Array(binCount).fill(0);
+          this.plotlyLayout = {
+            hovermode: 'closest',
+            xaxis: { title: { text: 'Year' }, gridcolor: '#e2e8f0', range: [0, maxYear], minallowed: 0, maxallowed: maxYear },
+            yaxis: { title: { text: 'Portfolio Value ($)' }, tickprefix: '$', tickformat: ',.0f', gridcolor: '#e2e8f0', range: [minY, maxY], minallowed: minY, maxallowed: maxY },
+            paper_bgcolor: 'white',
+            plot_bgcolor: 'white',
+            margin: { t: 10, r: 10, b: 40, l: 70 },
+          };
 
-           res.final_values.forEach(val => {
-             let binIndex = Math.floor((val - min) / binSize);
-             if (binIndex >= binCount) binIndex = binCount - 1;
-             bins[binIndex]++;
-           });
-
-           const labels = Array.from({length: binCount}, (_, i) => `$${Math.round(min + (i * binSize))}`);
-           this.barChartData = {
-             labels,
-             datasets: [{ data: bins, label: 'Frequency', backgroundColor: 'rgba(75, 192, 192, 0.6)' }]
-           };
+          this.hasChart = true;
+          setTimeout(() => this.renderChart('plotly-inline'), 0);
         }
       },
       error: (e) => {

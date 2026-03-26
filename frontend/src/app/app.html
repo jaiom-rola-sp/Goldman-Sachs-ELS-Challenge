@@ -215,11 +215,26 @@
 
       </div>
 
-      <!-- Keep charts below if they exist -->
-      @if (lineChartData) {
+      <!-- Plotly chart -->
+      @if (hasChart) {
         <div class="mt-8 border-2 border-slate-400 dark:border-slate-500 p-4 bg-white dark:bg-gray-800 transition-colors duration-300 rounded-sm">
-          <h3 class="text-lg font-bold mb-2 text-center text-slate-700 dark:text-slate-200">Simulated Paths</h3>
-          <canvas baseChart [data]="lineChartData" [options]="lineChartOptions" [type]="'line'"></canvas>
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-lg font-bold text-slate-700 dark:text-slate-200">Simulated Paths</h3>
+            <button (click)="openExpanded()" class="text-sm text-blue-700 border border-blue-700 px-3 py-1 rounded-sm hover:bg-blue-50 transition-colors">Expand</button>
+          </div>
+          <div id="plotly-inline"></div>
+        </div>
+      }
+
+      @if (chartExpanded) {
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60" (click)="chartExpanded = false">
+          <div class="bg-white border-2 border-slate-400 p-6 w-[90vw] max-w-5xl" (click)="$event.stopPropagation()">
+            <div class="flex justify-between items-center mb-4">
+              <h3 class="text-xl font-bold text-slate-700">Simulated Paths</h3>
+              <button (click)="chartExpanded = false" class="text-slate-500 hover:text-slate-800 text-2xl leading-none">&times;</button>
+            </div>
+            <div id="plotly-modal"></div>
+          </div>
         </div>
       }
 
