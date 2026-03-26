@@ -62,6 +62,18 @@ class MonteCarloResponse(BaseModel):
     paths: Optional[List[List[float]]] = None
     final_values: Optional[List[float]] = None
 
+class CurrencyConvertRequest(BaseModel):
+    amount: float
+    from_currency: str
+    to_currency: str
+
+class CurrencyConvertResponse(BaseModel):
+    amount: float
+    from_currency: str
+    to_currency: str
+    converted_amount: float
+    rate: float
+
 # -----------------------
 # Data Layer
 # -----------------------
@@ -136,6 +148,27 @@ def simulate_portfolio(principal: float, contribution: float, years: float, expe
     )
 
 # -----------------------
+# Currency Rates (static, USD-based)
+# -----------------------
+EXCHANGE_RATES = {
+    "USD": 1.0,
+    "EUR": 0.92,
+    "GBP": 0.79,
+    "JPY": 149.50,
+    "CAD": 1.36,
+    "AUD": 1.53,
+    "CHF": 0.90,
+    "CNY": 7.24,
+    "INR": 83.12,
+    "MXN": 17.15,
+    "BRL": 4.97,
+    "SGD": 1.34,
+    "HKD": 7.82,
+    "NOK": 10.55,
+    "SEK": 10.42,
+}
+
+# -----------------------
 # Routes & Endpoints
 # -----------------------
 @app.get("/funds", response_model=List[MutualFund])
@@ -195,3 +228,30 @@ def post_simulate(req: MonteCarloRequest):
         target=req.target
     )
     return result
+
+@app.get("/currencies")
+def get_currencies():
+    """Return list of supported currency codes"""
+    return {"currencies": sorted(EXCHANGE_RATES.keys())}
+
+@app.post("/convert", response_model=CurrencyConvertResponse)
+def convert_currency(req: CurrencyConvertRequest):
+    """Convert an amount between two currencies"""
+    from_cur = req.from_currency.upper()
+    to_cur = req.to_currency.upper()
+
+    if from_cur not in EXCHANGE_RATES:
+        raise HTTPException(status_code=400, detail=f"Unsupported currency: {from_cur}")
+    if to_cur not in EXCHANGE_RATES:
+        raise HTTPException(status_code=400, detail=f"Unsupported currency: {to_cur}")
+
+    rate = EXCHANGE_RATES[to_cur] / EXCHANGE_RATES[from_cur]
+    converted = req.amount * rate
+
+    return CurrencyConvertResponse(
+        amount=req.amount,
+        from_currency=from_cur,
+        to_currency=to_cur,
+        converted_amount=round(converted, 4),
+        rate=round(rate, 6)
+    )
