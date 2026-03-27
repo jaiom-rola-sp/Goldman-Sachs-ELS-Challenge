@@ -16,8 +16,8 @@
       
       <!-- Select Fund -->
       <div>
-        <label class="block text-lg font-medium text-slate-700 dark:text-slate-300 mb-1">Select Mutual Fund</label>
-        <select [(ngModel)]="selectedFundId" class="w-full border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
+        <label class="block text-lg font-medium text-slate-700 dark:text-slate-300 mb-1">Select <span class="term" data-tooltip="A pooled investment that collects money from many investors to buy a diversified portfolio of stocks, bonds, or other securities.">Mutual Fund</span></label>
+        <select [ngModel]="selectedFundId()" (ngModelChange)="selectedFundId.set($event)" class="w-full border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
           @for (fund of funds(); track fund.id) {
             <option [value]="fund.id">{{fund.name}} ({{fund.ticker}})</option>
           }
@@ -28,12 +28,12 @@
       <div>
         <label class="block text-lg font-medium text-slate-700 dark:text-slate-300 mb-1">Initial Investment ({{ currencySymbol() }})</label>
         <div class="flex gap-2">
-          <input type="number" [(ngModel)]="principal"
+          <input type="number" [ngModel]="principal()" (ngModelChange)="principal.set($event)"
             (blur)="onPrincipalBlur($event)"
             (focus)="principalError.set('')"
             class="flex-1 border-2 p-2 rounded-sm text-lg outline-none bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 transition-colors"
             [class]="principalError() ? 'border-red-500 focus:border-red-500' : 'border-slate-400 dark:border-slate-500 focus:border-blue-600 dark:focus:border-blue-400'" />
-          <select [(ngModel)]="principalCurrency" class="w-36 border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
+          <select [ngModel]="principalCurrency()" (ngModelChange)="principalCurrency.set($event)" class="w-36 border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
             @for (c of currencies; track c.code) {
               <option [value]="c.code">{{ c.label }}</option>
             }
@@ -51,12 +51,12 @@
       <div>
         <label class="block text-lg font-medium text-slate-700 dark:text-slate-300 mb-1">Annual Contribution ({{ contributionCurrencySymbol() }})</label>
         <div class="flex gap-2">
-          <input type="number" [(ngModel)]="annualContribution"
+          <input type="number" [ngModel]="annualContribution()" (ngModelChange)="annualContribution.set($event)"
             (blur)="onContributionBlur($event)"
             (focus)="contributionError.set('')"
             class="flex-1 border-2 p-2 rounded-sm text-lg outline-none bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 transition-colors"
             [class]="contributionError() ? 'border-red-500 focus:border-red-500' : 'border-slate-400 dark:border-slate-500 focus:border-blue-600 dark:focus:border-blue-400'" />
-          <select [(ngModel)]="contributionCurrency" class="w-36 border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
+          <select [ngModel]="contributionCurrency()" (ngModelChange)="contributionCurrency.set($event)" class="w-36 border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
             @for (c of currencies; track c.code) {
               <option [value]="c.code">{{ c.label }}</option>
             }
@@ -74,12 +74,12 @@
       <div>
         <label class="block text-lg font-medium text-slate-700 dark:text-slate-300 mb-1">Investment Duration</label>
         <div class="flex gap-2">
-          <input type="number" [(ngModel)]="durationValue"
+          <input type="number" [ngModel]="durationValue()" (ngModelChange)="durationValue.set($event)"
             (blur)="onDurationBlur($event)"
             (focus)="durationError.set('')"
             class="flex-1 border-2 p-2 rounded-sm text-lg outline-none bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 transition-colors"
             [class]="durationError() ? 'border-red-500 focus:border-red-500' : 'border-slate-400 dark:border-slate-500 focus:border-blue-600 dark:focus:border-blue-400'" />
-          <select [(ngModel)]="durationUnit" class="w-36 border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
+          <select [ngModel]="durationUnit()" (ngModelChange)="durationUnit.set($event)" class="w-36 border-2 border-slate-400 dark:border-slate-500 p-2 rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
             <option value="years">Years</option>
             <option value="months">Months</option>
             <option value="days">Days</option>
@@ -112,7 +112,7 @@
         
         <!-- Top Half: Projected Future Value -->
         <div class="mb-6 text-center w-full">
-          <h2 class="text-xl font-medium text-slate-700 dark:text-slate-200 mb-4">Projected Future Value</h2>
+          <h2 class="text-xl font-medium text-slate-700 dark:text-slate-200 mb-4">Projected <span class="term" data-tooltip="The estimated worth of an investment at a future date, accounting for compound growth over time.">Future Value</span></h2>
 
           @if (result() || loading()) {
             <div class="text-[3rem] font-light leading-none text-slate-400">
@@ -134,7 +134,7 @@
 
             <!-- Column 1: Total Return -->
             <div class="flex-1 text-center px-3">
-              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2">Total Returns</h3>
+              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2"><span class="term" data-tooltip="The overall percentage gain on an investment relative to the amount originally invested.">Total Returns</span></h3>
               <div class="text-[1.1rem] font-normal text-slate-400 dark:text-slate-400">
                 @if (totalReturn() !== null && !loading()) {
                   {{ totalReturn() | percent:'1.0-0' }}
@@ -149,7 +149,7 @@
 
             <!-- Column 2: Beta -->
             <div class="flex-1 text-center px-3">
-              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2">Beta</h3>
+              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2"><span class="term" data-tooltip="A measure of a fund's volatility relative to the market; above 1 means more volatile, below 1 means more stable.">Beta</span></h3>
               <div class="text-[1.1rem] font-normal text-slate-400 dark:text-slate-400">
                 @if (selectedFund) {
                   {{ selectedFund.beta | number:'1.2-2' }}
@@ -164,7 +164,7 @@
 
             <!-- Column 3: Annual Rate -->
             <div class="flex-1 text-center px-3">
-              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2">Annual Rate</h3>
+              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2"><span class="term" data-tooltip="The annualized compound growth rate (CAGR) of the investment over the selected time period.">Annual Rate</span></h3>
               <div class="text-[1.1rem] font-normal text-slate-400 dark:text-slate-400">
                 @if (annualRate() !== null && !loading()) {
                   {{ annualRate() | percent:'1.1-1' }}
@@ -184,7 +184,7 @@
 
             <!-- Best Case -->
             <div class="flex-1 text-center pr-4">
-              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2">Top 10% Best Case</h3>
+              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2"><span class="term" data-tooltip="The 90th percentile result — only 10% of simulated scenarios ended higher than this value.">Top 10%</span> Best Case</h3>
               <div class="text-[1.1rem] font-normal text-slate-400 dark:text-slate-400">
                 @if (result() && !loading()) {
                   {{ result()!.percentile_90 | currency:'USD':'symbol':'1.0-0' }}
@@ -199,7 +199,7 @@
 
             <!-- Worst Case -->
             <div class="flex-1 text-center pl-4">
-              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2">Bottom 10% Worst Case</h3>
+              <h3 class="text-xs leading-tight text-slate-700 dark:text-slate-200 mb-2"><span class="term" data-tooltip="The 10th percentile result — only 10% of simulated scenarios ended lower than this value.">Bottom 10%</span> Worst Case</h3>
               <div class="text-[1.1rem] font-normal text-slate-400 dark:text-slate-400">
                 @if (result() && !loading()) {
                   {{ result()!.percentile_10 | currency:'USD':'symbol':'1.0-0' }}
@@ -250,9 +250,9 @@
         <!-- Widget 1: Rule of 72 -->
         <div class="border-2 border-slate-400 dark:border-slate-500 p-6 bg-white dark:bg-gray-800 transition-colors duration-300 rounded-sm">
           <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 mb-1">Rule of 72 Calculator</h3>
-          <p class="text-sm text-slate-600 dark:text-slate-300 mb-6">Estimate how many years it takes to completely double your investment based on an expected growth rate.</p>
+          <p class="text-sm text-slate-600 dark:text-slate-300 mb-6">Estimate how many years it takes to completely double your investment based on an <span class="term" data-tooltip="The assumed annual percentage return used to project how much an investment will grow over time.">expected growth rate</span>.</p>
           <div class="flex gap-4 items-center">
-              <input type="number" [(ngModel)]="ruleOf72Rate" class="border-2 border-slate-400 dark:border-slate-500 p-2 w-24 text-center rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100" placeholder="%"/>
+              <input type="number" [ngModel]="ruleOf72Rate()" (ngModelChange)="ruleOf72Rate.set($event)" class="border-2 border-slate-400 dark:border-slate-500 p-2 w-24 text-center rounded-sm text-lg outline-none focus:border-blue-600 dark:focus:border-blue-400 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100" placeholder="%"/>
               <span class="text-xl font-normal text-slate-800 dark:text-slate-100">
                 = {{ (72 / (ruleOf72Rate() || 1)) | number:'1.0-1' }} Years to Double
               </span>

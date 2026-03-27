@@ -45,3 +45,37 @@ input[type="range"]::-moz-range-thumb {
 .animate-fade-in {
   animation: fadeIn 0.3s ease-out;
 }
+
+.term {
+  border-bottom: 1px dotted currentColor;
+  cursor: help;
+  position: relative;
+  display: inline-block;
+}
+
+.term::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1e293b;
+  color: #f8fafc;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  width: 240px;
+  white-space: normal;
+  line-height: 1.4;
+  text-align: left;
+  font-weight: normal;
+  font-style: normal;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+  z-index: 1000;
+}
+
+.term:hover::after {
+  opacity: 1;
+}

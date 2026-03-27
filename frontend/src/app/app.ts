@@ -200,7 +200,7 @@ export class App implements OnInit {
           this.plotlyLayout = {
             hovermode: 'closest',
             xaxis: { title: { text: 'Year' }, gridcolor: '#e2e8f0', range: [0, maxYear], minallowed: 0, maxallowed: maxYear },
-            yaxis: { title: { text: 'Portfolio Value ($)' }, tickprefix: '$', tickformat: ',.0f', gridcolor: '#e2e8f0', range: [minY, maxY], minallowed: minY, maxallowed: maxY },
+            yaxis: { title: { text: 'Portfolio Value (USD)', standoff: 15 }, tickprefix: '$', tickformat: ',.0f', tickpad: 8, gridcolor: '#e2e8f0', range: [minY, maxY], minallowed: minY, maxallowed: maxY, automargin: true },
             paper_bgcolor: 'white',
             plot_bgcolor: 'white',
             margin: { t: 10, r: 10, b: 40, l: 70 },
