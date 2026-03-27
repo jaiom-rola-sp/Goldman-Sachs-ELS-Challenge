@@ -133,10 +133,24 @@ export class App implements OnInit {
     if (!el) return;
     this.chartEl = el;
     const Plotly = await import('plotly.js-dist-min');
-    await Plotly.newPlot(el, this.plotlyTraces, { ...this.plotlyLayout, height: expanded ? 500 : 380, autosize: true }, { responsive: true, displaylogo: false });
+    const isDark = this.themeService.isDarkMode();
+    const bgColor = isDark ? '#0d1e35' : 'white';
+    const gridColor = isDark ? '#1e3a5e' : '#e2e8f0';
+    const axisColor = isDark ? '#acd4f1' : '#231f20';
+    const darkLayout = {
+      ...this.plotlyLayout,
+      height: expanded ? 500 : 380,
+      autosize: true,
+      paper_bgcolor: bgColor,
+      plot_bgcolor: bgColor,
+      font: { color: axisColor },
+      xaxis: { ...this.plotlyLayout.xaxis, gridcolor: gridColor, color: axisColor },
+      yaxis: { ...this.plotlyLayout.yaxis, gridcolor: gridColor, color: axisColor },
+    };
+    await Plotly.newPlot(el, this.plotlyTraces, darkLayout, { responsive: true, displaylogo: false });
 
     const defaultColor = 'rgba(115,153,198,0.2)';
-    const highlightColor = 'rgba(0,53,95,0.85)';
+    const highlightColor = isDark ? 'rgba(172,212,241,0.9)' : 'rgba(0,53,95,0.85)';
     const n = this.pathTraceCount;
 
     (el as any).on('plotly_hover', (data: any) => {
@@ -227,10 +241,11 @@ export class App implements OnInit {
           const unitMult = unit === 'months' ? 12 : unit === 'days' ? 365 : 1;
           const unitLabel = unit === 'months' ? 'Month' : unit === 'days' ? 'Day' : 'Year';
 
-          // Fine-grained x values for continuous hover (0.1 year steps, scaled for display)
-          const fineX: number[] = [];
-          for (let x = 0; x <= maxYear; x = Math.round((x + 0.1) * 10) / 10) fineX.push(x);
-          const displayX = fineX.map(x => Math.round(x * unitMult * 10) / 10);
+          // Fine-grained x values for continuous hover, step scaled per unit (max 500 display steps)
+          const fineStep = Math.max(1 / (unitMult * 10), maxYear / 500);
+          const numSteps = Math.ceil(maxYear / fineStep);
+          const fineX: number[] = Array.from({ length: numSteps + 1 }, (_, i) => Math.min(i * fineStep, maxYear));
+          const displayX = fineX.map(x => Math.round(x * unitMult * 100) / 100);
           const floorDisplay = displayX.map(x => Math.floor(x));
 
           const interpolate = (path: number[], x: number): number => {
