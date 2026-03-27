@@ -91,9 +91,14 @@ export class App implements OnInit {
 
   chartExpanded = false;
   hasChart = false;
+  showMedian = signal<boolean>(false);
+  showBest = signal<boolean>(false);
+  showWorst = signal<boolean>(false);
   private platformId = inject(PLATFORM_ID);
   private plotlyTraces: any[] = [];
   private plotlyLayout: any = {};
+  private pathTraceCount = 0;
+  private chartEl: HTMLElement | null = null;
 
   ngOnInit() {
     this.api.getFunds().subscribe({
@@ -126,8 +131,38 @@ export class App implements OnInit {
     if (!isPlatformBrowser(this.platformId)) return;
     const el = document.getElementById(elementId);
     if (!el) return;
+    this.chartEl = el;
     const Plotly = await import('plotly.js-dist-min');
-    Plotly.newPlot(el, this.plotlyTraces, { ...this.plotlyLayout, height: expanded ? 500 : 280, autosize: true }, { responsive: true, displaylogo: false });
+    await Plotly.newPlot(el, this.plotlyTraces, { ...this.plotlyLayout, height: expanded ? 500 : 380, autosize: true }, { responsive: true, displaylogo: false });
+
+    const defaultColor = 'rgba(115,153,198,0.2)';
+    const highlightColor = 'rgba(0,53,95,0.85)';
+    const n = this.pathTraceCount;
+
+    (el as any).on('plotly_hover', (data: any) => {
+      const idx = data.points[0].curveNumber;
+      if (idx >= n) return; // don't restyle overlay traces
+      const colors = Array.from({ length: n }, (_, i) => i === idx ? highlightColor : defaultColor);
+      const widths = Array.from({ length: n }, (_, i) => i === idx ? 2 : 1);
+      Plotly.restyle(el, { 'line.color': colors, 'line.width': widths }, Array.from({ length: n }, (_, i) => i));
+    });
+
+    (el as any).on('plotly_unhover', () => {
+      const colors = Array.from({ length: n }, () => defaultColor);
+      const widths = Array.from({ length: n }, () => 1);
+      Plotly.restyle(el, { 'line.color': colors, 'line.width': widths }, Array.from({ length: n }, (_, i) => i));
+    });
+  }
+
+  async toggleOverlay(type: 'median' | 'best' | 'worst') {
+    if (!isPlatformBrowser(this.platformId) || !this.chartEl) return;
+    const Plotly = await import('plotly.js-dist-min');
+    const n = this.pathTraceCount;
+    const idxMap = { median: n, best: n + 1, worst: n + 2 };
+    const sigMap = { median: this.showMedian, best: this.showBest, worst: this.showWorst };
+    const newVal = !sigMap[type]();
+    sigMap[type].set(newVal);
+    Plotly.restyle(this.chartEl, { visible: newVal }, [idxMap[type]]);
   }
 
   private async getRates(): Promise<Record<string, number>> {
@@ -181,25 +216,80 @@ export class App implements OnInit {
         this.loading.set(false);
 
         if (res.paths && res.paths.length > 0) {
-          const xLabels = Array.from({ length: res.paths[0].length }, (_, i) => i);
-          const maxYear = xLabels[xLabels.length - 1];
-          const allValues = res.paths.flat();
+          const paths = res.paths;
+          const maxYear = paths[0].length - 1;
+          const allValues = paths.flat();
           const minY = Math.min(...allValues);
           const maxY = Math.max(...allValues);
 
-          this.plotlyTraces = res.paths.map((path) => ({
-            x: xLabels,
-            y: path,
+          // Scale x axis to match selected duration unit
+          const unit = this.durationUnit();
+          const unitMult = unit === 'months' ? 12 : unit === 'days' ? 365 : 1;
+          const unitLabel = unit === 'months' ? 'Month' : unit === 'days' ? 'Day' : 'Year';
+
+          // Fine-grained x values for continuous hover (0.1 year steps, scaled for display)
+          const fineX: number[] = [];
+          for (let x = 0; x <= maxYear; x = Math.round((x + 0.1) * 10) / 10) fineX.push(x);
+          const displayX = fineX.map(x => Math.round(x * unitMult * 10) / 10);
+          const floorDisplay = displayX.map(x => Math.floor(x));
+
+          const interpolate = (path: number[], x: number): number => {
+            const lo = Math.floor(x), hi = Math.ceil(x);
+            if (hi >= path.length) return path[path.length - 1];
+            return lo === hi ? path[lo] : path[lo] + (x - lo) * (path[hi] - path[lo]);
+          };
+
+          const pathTraces = paths.map((path) => ({
+            x: displayX,
+            y: fineX.map(x => interpolate(path, x)),
+            customdata: floorDisplay,
             type: 'scatter' as const,
             mode: 'lines' as const,
-            line: { color: 'rgba(54,162,235,0.15)', width: 1 },
-            hovertemplate: 'Year %{x}<br>$%{y:,.0f}<extra></extra>',
+            line: { color: 'rgba(115,153,198,0.2)', width: 1 },
+            hovertemplate: `${unitLabel} %{customdata}<br>$%{y:,.0f}<extra></extra>`,
             showlegend: false,
           }));
 
+          this.pathTraceCount = pathTraces.length;
+
+          const gssBrown = '#8B6F47';
+          const aggAtPercentile = (p: number) => fineX.map(x => {
+            const vals = paths.map(path => interpolate(path, x)).sort((a, b) => a - b);
+            return vals[Math.floor((vals.length - 1) * p / 100)];
+          });
+
+          const medianTrace = {
+            x: displayX, y: aggAtPercentile(50), customdata: floorDisplay,
+            type: 'scatter' as const, mode: 'lines' as const,
+            line: { color: gssBrown, width: 2, dash: 'solid' },
+            hovertemplate: `${unitLabel} %{customdata}<br>Median: $%{y:,.0f}<extra></extra>`,
+            showlegend: false, visible: false,
+          };
+          const bestTrace = {
+            x: displayX, y: aggAtPercentile(90), customdata: floorDisplay,
+            type: 'scatter' as const, mode: 'lines' as const,
+            line: { color: gssBrown, width: 2, dash: 'dash' },
+            hovertemplate: `${unitLabel} %{customdata}<br>Best (P90): $%{y:,.0f}<extra></extra>`,
+            showlegend: false, visible: false,
+          };
+          const worstTrace = {
+            x: displayX, y: aggAtPercentile(10), customdata: floorDisplay,
+            type: 'scatter' as const, mode: 'lines' as const,
+            line: { color: gssBrown, width: 2, dash: 'dot' },
+            hovertemplate: `${unitLabel} %{customdata}<br>Worst (P10): $%{y:,.0f}<extra></extra>`,
+            showlegend: false, visible: false,
+          };
+
+          this.plotlyTraces = [...pathTraces, medianTrace, bestTrace, worstTrace];
+          this.showMedian.set(false);
+          this.showBest.set(false);
+          this.showWorst.set(false);
+
+          const maxDisplay = maxYear * unitMult;
           this.plotlyLayout = {
             hovermode: 'closest',
-            xaxis: { title: { text: 'Year' }, gridcolor: '#e2e8f0', range: [0, maxYear], minallowed: 0, maxallowed: maxYear },
+            hoverdistance: -1,
+            xaxis: { title: { text: unitLabel }, gridcolor: '#e2e8f0', range: [0, maxDisplay], minallowed: 0, maxallowed: maxDisplay },
             yaxis: { title: { text: 'Portfolio Value (USD)', standoff: 15 }, tickprefix: '$', tickformat: ',.0f', tickpad: 8, gridcolor: '#e2e8f0', range: [minY, maxY], minallowed: minY, maxallowed: maxY, automargin: true },
             paper_bgcolor: 'white',
             plot_bgcolor: 'white',
