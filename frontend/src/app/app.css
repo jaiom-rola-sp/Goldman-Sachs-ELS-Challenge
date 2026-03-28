@@ -59,21 +59,32 @@ input[type="range"]::-moz-range-thumb {
   bottom: calc(100% + 6px);
   left: 50%;
   transform: translateX(-50%);
-  background: #00355f;
-  color: #ffffff;
+  background: #ffffff;
+  color: #231f20;
+  border: 1px solid #d1d5db;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
   padding: 6px 10px;
   border-radius: 4px;
-  font-size: 0.75rem;
+  font-size: 0.68rem;
   width: 240px;
   white-space: normal;
   line-height: 1.4;
   text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
   font-weight: normal;
   font-style: normal;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s ease;
   z-index: 1000;
+}
+
+:is(.dark) .term::after {
+  background: #0d1e35;
+  color: #e8edf5;
+  border-color: #3a5a90;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
 .term:hover::after {
