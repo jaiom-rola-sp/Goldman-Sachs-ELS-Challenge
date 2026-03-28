@@ -1,7 +1,16 @@
 id,name,ticker,category,expected_return_rate,beta
-fund_1,Vanguard 500 Index Fund,VFIAX,Unknown,0.0,1.0
-fund_2,ProFunds UltraNASDAQ-100 Fund,UOPIX,Unknown,0.0,2.35
-fund_3,T. Rowe Price Comm & Tech Investor,PRMTX,Unknown,0.0,1.03
-fund_4,Fidelity Contrafund,FCNTX,Unknown,0.0,1.04
-fund_5,Vanguard High-Yield Tax-Exempt,VWAHX,Unknown,0.0,1.16
-fund_6,T. Rowe Price Growth Stock I,PRUFX,Unknown,0.0,1.14
+fund_1,Vanguard 500 Index Fund,VFIAX,Large Blend,0.09,1.00
+fund_2,ProFunds UltraNASDAQ-100 Fund,UOPIX,Trading Leveraged Equity,0.14,2.35
+fund_3,T. Rowe Price Comm & Tech Investor,PRMTX,Technology,0.11,1.30
+fund_4,Fidelity Contrafund,FCNTX,Large Growth,0.10,1.04
+fund_5,Vanguard High-Yield Tax-Exempt,VWAHX,Muni National Long,0.05,0.35
+fund_6,T. Rowe Price Growth Stock I,PRUFX,Large Growth,0.10,1.14
+fund_7,Vanguard Total Stock Market Index,VTSAX,Large Blend,0.09,1.02
+fund_8,American Funds EuroPacific Growth,AEPGX,Foreign Large Growth,0.08,1.12
+fund_9,T. Rowe Price Blue Chip Growth,TRBCX,Large Growth,0.11,1.09
+fund_10,Fidelity OTC Portfolio,FOCPX,Technology,0.12,1.25
+fund_11,Vanguard Wellington Fund,VWELX,Moderate Allocation,0.07,0.62
+fund_12,Vanguard Wellesley Income,VWINX,Conservative Allocation,0.06,0.42
+fund_13,Fidelity Select Semiconductors,FSELX,Technology,0.13,1.52
+fund_14,Columbia Seligman Tech & Info,SFTIX,Technology,0.12,1.38
+fund_15,T. Rowe Price Mid-Cap Growth,RPMGX,Mid-Cap Growth,0.10,1.20

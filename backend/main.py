@@ -29,6 +29,11 @@ app.add_middleware(
 # -----------------------
 DATA_PATH = os.path.join(os.path.dirname(__file__), "data", "funds.csv")
 RISK_FREE_RATE = 0.0425  # 10-year US Treasury yield
+DEFAULT_EXPECTED_RETURN = 0.08  # Reasonable long-run equity baseline when data is missing
+MIN_EXPECTED_RETURN = 0.01
+MAX_EXPECTED_RETURN = 0.25
+MIN_BETA = 0.2
+MAX_BETA = 3.0
 
 # -----------------------
 # Data Models
@@ -79,6 +84,22 @@ class CurrencyConvertResponse(BaseModel):
 # -----------------------
 FUNDS: List[MutualFund] = []
 
+
+def normalize_expected_return(raw_value: float) -> float:
+    """Coerce missing/unreasonable expected returns into a realistic annual range."""
+    if not math.isfinite(raw_value):
+        return DEFAULT_EXPECTED_RETURN
+    if raw_value <= 0:
+        return DEFAULT_EXPECTED_RETURN
+    return max(MIN_EXPECTED_RETURN, min(MAX_EXPECTED_RETURN, raw_value))
+
+
+def normalize_beta(raw_value: float) -> float:
+    """Keep beta in supported simulation range."""
+    if not math.isfinite(raw_value):
+        return 1.0
+    return max(MIN_BETA, min(MAX_BETA, raw_value))
+
 def load_funds():
     if not os.path.exists(DATA_PATH):
         raise FileNotFoundError(f"{DATA_PATH} not found. Run fetch_funds.py first.")
@@ -90,8 +111,8 @@ def load_funds():
                 name=row["name"],
                 ticker=row["ticker"],
                 category=row["category"],
-                expected_return_rate=float(row.get("expected_return_rate", 0.0)),
-                beta=float(row.get("beta", 1.0))
+                expected_return_rate=normalize_expected_return(float(row.get("expected_return_rate", 0.0))),
+                beta=normalize_beta(float(row.get("beta", 1.0)))
             ))
 
 load_funds()
