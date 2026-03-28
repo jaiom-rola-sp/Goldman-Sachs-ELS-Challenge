@@ -113,6 +113,8 @@ export class App implements OnInit {
   private plotlyTraces: any[] = [];
   private plotlyLayout: any = {};
   private pathTraceCount = 0;
+  private pathTraceDefaultColors: string[] = [];
+  private pathTraceHighlightColors: string[] = [];
   private chartEl: HTMLElement | null = null;
   private overlayTraceIndices = {
     rangeLower: -1,
@@ -149,6 +151,8 @@ export class App implements OnInit {
     this.annualRate.set(null);
     this.hasChart = false;
     this.pathTraceCount = 0;
+    this.pathTraceDefaultColors = [];
+    this.pathTraceHighlightColors = [];
   }
 
   isDarkMode() {
@@ -157,6 +161,7 @@ export class App implements OnInit {
 
   toggleDarkMode() {
     this.themeService.toggleTheme();
+    void this.refreshChartTheme();
   }
 
   openExpanded() {
@@ -186,23 +191,55 @@ export class App implements OnInit {
     };
     await Plotly.newPlot(el, this.plotlyTraces, darkLayout, { responsive: true, displaylogo: false });
 
-    const defaultColor = 'rgba(115,153,198,0.2)';
-    const highlightColor = isDark ? 'rgba(172,212,241,0.9)' : 'rgba(0,53,95,0.85)';
     const n = this.pathTraceCount;
+    const fallbackDefault = 'rgba(115,153,198,0.2)';
+    const fallbackHighlight = isDark ? 'rgba(172,212,241,0.9)' : 'rgba(0,53,95,0.85)';
+    const defaultColors = this.pathTraceDefaultColors.length === n
+      ? this.pathTraceDefaultColors
+      : Array.from({ length: n }, () => fallbackDefault);
+    const highlightColors = this.pathTraceHighlightColors.length === n
+      ? this.pathTraceHighlightColors
+      : Array.from({ length: n }, () => fallbackHighlight);
 
     (el as any).on('plotly_hover', (data: any) => {
       const idx = data.points[0].curveNumber;
       if (idx >= n) return; // don't restyle overlay traces
-      const colors = Array.from({ length: n }, (_, i) => i === idx ? highlightColor : defaultColor);
+      const colors = Array.from({ length: n }, (_, i) => i === idx ? highlightColors[i] : defaultColors[i]);
       const widths = Array.from({ length: n }, (_, i) => i === idx ? 2 : 1);
       Plotly.restyle(el, { 'line.color': colors, 'line.width': widths }, Array.from({ length: n }, (_, i) => i));
     });
 
     (el as any).on('plotly_unhover', () => {
-      const colors = Array.from({ length: n }, () => defaultColor);
+      const colors = Array.from({ length: n }, (_, i) => defaultColors[i]);
       const widths = Array.from({ length: n }, () => 1);
       Plotly.restyle(el, { 'line.color': colors, 'line.width': widths }, Array.from({ length: n }, (_, i) => i));
     });
+  }
+
+  private async refreshChartTheme() {
+    if (!isPlatformBrowser(this.platformId) || !this.hasChart) return;
+
+    const Plotly = await import('plotly.js-dist-min');
+    const isDark = this.themeService.isDarkMode();
+    const bgColor = isDark ? '#0d1e35' : 'white';
+    const gridColor = isDark ? '#1e3a5e' : '#e2e8f0';
+    const axisColor = isDark ? '#acd4f1' : '#231f20';
+
+    const chartIds = ['plotly-inline', 'plotly-modal'];
+    for (const chartId of chartIds) {
+      const el = document.getElementById(chartId) as any;
+      if (!el || !el.data) continue;
+
+      await Plotly.relayout(el, {
+        paper_bgcolor: bgColor,
+        plot_bgcolor: bgColor,
+        font: { color: axisColor },
+        'xaxis.gridcolor': gridColor,
+        'xaxis.color': axisColor,
+        'yaxis.gridcolor': gridColor,
+        'yaxis.color': axisColor,
+      });
+    }
   }
 
   async toggleOverlay(type: 'median' | 'range') {
@@ -609,104 +646,73 @@ export class App implements OnInit {
 
         this.loading.set(false);
 
-        if (res.paths && res.paths.length > 0) {
-          const paths = res.paths;
-          const maxYear = paths[0].length - 1;
-          const allValues = paths.flat();
-          const minY = Math.min(...allValues);
-          const maxY = Math.max(...allValues);
-
-          // Scale x axis to match selected duration unit
+        if (res.median_path && res.median_path.length > 0) {
+          const years = this.years();
           const unit = this.durationUnit();
           const unitMult = unit === 'months' ? 12 : unit === 'days' ? 365 : 1;
           const unitLabel = unit === 'months' ? 'Month' : unit === 'days' ? 'Day' : 'Year';
 
-          // Fine-grained x values for continuous hover, step scaled per unit (max 500 display steps)
-          const fineStep = Math.max(1 / (unitMult * 10), maxYear / 500);
-          const numSteps = Math.ceil(maxYear / fineStep);
-          const fineX: number[] = Array.from({ length: numSteps + 1 }, (_, i) => Math.min(i * fineStep, maxYear));
-          const displayX = fineX.map(x => Math.round(x * unitMult * 100) / 100);
-          const floorDisplay = displayX.map(x => Math.floor(x));
-
-          const interpolate = (path: number[], x: number): number => {
-            const lo = Math.floor(x), hi = Math.ceil(x);
-            if (hi >= path.length) return path[path.length - 1];
-            return lo === hi ? path[lo] : path[lo] + (x - lo) * (path[hi] - path[lo]);
+          const toX = (len: number, totalYears: number) => {
+            if (len <= 1) return [0];
+            const step = totalYears / (len - 1);
+            return Array.from({ length: len }, (_, i) => Math.round(i * step * unitMult * 100) / 100);
           };
 
-          const pathTraces = paths.map((path) => ({
-            x: displayX,
-            y: fineX.map(x => interpolate(path, x)),
-            customdata: floorDisplay,
-            type: 'scatter' as const,
-            mode: 'lines' as const,
-            line: { color: 'rgba(115,153,198,0.2)', width: 1 },
-            hovertemplate: `${unitLabel} %{customdata}<br>$%{y:,.0f}<extra></extra>`,
-            showlegend: false,
-          }));
+          let p10Series = res.percentile_10_path || [];
+          const p50Series = res.median_path || [];
+          let p90Series = res.percentile_90_path || [];
 
-          this.pathTraceCount = pathTraces.length;
+          // Fallback for older payloads that might omit percentile path arrays.
+          if ((!p10Series.length || !p90Series.length) && res.paths && res.paths.length > 0) {
+            const quantile = (sortedVals: number[], percentile: number): number => {
+              const rank = (percentile / 100) * (sortedVals.length - 1);
+              const lo = Math.floor(rank);
+              const hi = Math.ceil(rank);
+              if (lo === hi) return sortedVals[lo];
+              const w = rank - lo;
+              return sortedVals[lo] * (1 - w) + sortedVals[hi] * w;
+            };
 
-          const quantile = (sortedVals: number[], percentile: number): number => {
-            const rank = (percentile / 100) * (sortedVals.length - 1);
-            const lo = Math.floor(rank);
-            const hi = Math.ceil(rank);
-            if (lo === hi) return sortedVals[lo];
-            const w = rank - lo;
-            return sortedVals[lo] * (1 - w) + sortedVals[hi] * w;
-          };
+            const pathSteps = res.paths[0]?.length || 0;
+            if (pathSteps > 0) {
+              p10Series = Array.from({ length: pathSteps }, (_, i) => {
+                const sorted = res.paths!.map((path) => path[i]).sort((a, b) => a - b);
+                return quantile(sorted, 10);
+              });
+              p90Series = Array.from({ length: pathSteps }, (_, i) => {
+                const sorted = res.paths!.map((path) => path[i]).sort((a, b) => a - b);
+                return quantile(sorted, 90);
+              });
+            }
+          }
 
-          const percentileSeries = fineX.map((x) => {
-            const sortedVals = paths.map(path => interpolate(path, x)).sort((a, b) => a - b);
+          if (!p10Series.length) p10Series = p50Series.map(() => res.percentile_10);
+          if (!p90Series.length) p90Series = p50Series.map(() => res.percentile_90);
+
+          const x = toX(p50Series.length, years);
+          const ticker = this.selectedFund?.ticker ?? 'Fund';
+          const pathLineColor = 'rgba(47,111,221,0.18)';
+          const pathHighlightColor = 'rgba(47,111,221,0.88)';
+          const pathTraces = (res.paths ?? []).map((path) => {
+            const pathX = toX(path.length, years);
             return {
-              p10: quantile(sortedVals, 10),
-              p50: quantile(sortedVals, 50),
-              p90: quantile(sortedVals, 90),
+              x: pathX,
+              y: path,
+              type: 'scatter' as const,
+              mode: 'lines' as const,
+              line: { color: pathLineColor, width: 1 },
+              hovertemplate: `${ticker}<br>${unitLabel} %{x}<br>$%{y:,.0f}<extra></extra>`,
+              showlegend: false,
             };
           });
 
-          const p10Series = percentileSeries.map((point) => point.p10);
-          const p50Series = percentileSeries.map((point) => point.p50);
-          const p90Series = percentileSeries.map((point) => point.p90);
+          const allValues = [...p50Series, ...p10Series, ...p90Series, ...(res.paths ?? []).flat()];
+          const minY = Math.min(...allValues);
+          const maxY = Math.max(...allValues);
 
-          const gssBrown = '#8B6F47';
-          const bandColor = 'rgba(139,111,71,0.18)';
-
-          const rangeLowerTrace = {
-            x: displayX,
-            y: p10Series,
-            type: 'scatter' as const,
-            mode: 'lines' as const,
-            line: { color: 'rgba(0,0,0,0)', width: 0 },
-            hoverinfo: 'skip' as const,
-            showlegend: false,
-            visible: this.showRange(),
-          };
-
-          const rangeUpperTrace = {
-            x: displayX,
-            y: p90Series,
-            customdata: displayX.map((_, i) => [floorDisplay[i], p10Series[i]]),
-            type: 'scatter' as const,
-            mode: 'lines' as const,
-            line: { color: 'rgba(139,111,71,0.35)', width: 1 },
-            fill: 'tonexty' as const,
-            fillcolor: bandColor,
-            hovertemplate: `${unitLabel} %{customdata[0]}<br>P10: $%{customdata[1]:,.0f}<br>P90: $%{y:,.0f}<extra></extra>`,
-            showlegend: false,
-            visible: this.showRange(),
-          };
-
-          const medianTrace = {
-            x: displayX, y: p50Series, customdata: floorDisplay,
-            type: 'scatter' as const, mode: 'lines' as const,
-            line: { color: gssBrown, width: 3, dash: 'solid' },
-            hovertemplate: `${unitLabel} %{customdata}<br>Median: $%{y:,.0f}<extra></extra>`,
-            showlegend: false,
-            visible: this.showMedian(),
-          };
-
-          this.plotlyTraces = [...pathTraces, rangeLowerTrace, rangeUpperTrace, medianTrace];
+          this.pathTraceCount = pathTraces.length;
+          this.pathTraceDefaultColors = Array.from({ length: this.pathTraceCount }, () => pathLineColor);
+          this.pathTraceHighlightColors = Array.from({ length: this.pathTraceCount }, () => pathHighlightColor);
           this.showMedian.set(true);
           this.showRange.set(true);
           this.overlayTraceIndices = {
@@ -715,15 +721,62 @@ export class App implements OnInit {
             median: this.pathTraceCount + 2,
           };
 
-          const maxDisplay = maxYear * unitMult;
+          this.plotlyTraces = [
+            ...pathTraces,
+            {
+              x,
+              y: p10Series,
+              type: 'scatter' as const,
+              mode: 'lines' as const,
+              line: { color: 'rgba(0,0,0,0)', width: 0 },
+              hoverinfo: 'skip' as const,
+              showlegend: false,
+              visible: this.showRange(),
+            },
+            {
+              x,
+              y: p90Series,
+              customdata: x.map((_, i) => [x[i], p10Series[i]]),
+              type: 'scatter' as const,
+              mode: 'lines' as const,
+              line: { color: 'rgba(47,111,221,0.35)', width: 1 },
+              fill: 'tonexty' as const,
+              fillcolor: 'rgba(47,111,221,0.12)',
+              name: `${ticker} P10-P90`,
+              hovertemplate: `${ticker}<br>${unitLabel} %{customdata[0]}<br>P10: $%{customdata[1]:,.0f}<br>P90: $%{y:,.0f}<extra></extra>`,
+              visible: this.showRange(),
+            },
+            {
+              x,
+              y: p50Series,
+              type: 'scatter' as const,
+              mode: 'lines' as const,
+              line: { color: '#2f6fdd', width: 3 },
+              name: `${ticker} Median`,
+              hovertemplate: `${ticker}<br>${unitLabel} %{x}<br>Median: $%{y:,.0f}<extra></extra>`,
+              visible: this.showMedian(),
+            },
+          ];
+
+          const maxDisplay = years * unitMult;
           this.plotlyLayout = {
             hovermode: 'closest',
-            hoverdistance: -1,
             xaxis: { title: { text: unitLabel }, gridcolor: '#e2e8f0', range: [0, maxDisplay], minallowed: 0, maxallowed: maxDisplay },
-            yaxis: { title: { text: 'Portfolio Value (USD)', standoff: 15 }, tickprefix: '$', tickformat: ',.0f', tickpad: 8, gridcolor: '#e2e8f0', range: [minY, maxY], minallowed: minY, maxallowed: maxY, automargin: true },
+            yaxis: {
+              title: { text: 'Portfolio Value (USD)', standoff: 15 },
+              tickprefix: '$',
+              tickformat: ',.0f',
+              gridcolor: '#e2e8f0',
+              range: [minY, maxY],
+              minallowed: minY,
+              maxallowed: maxY,
+              automargin: true,
+            },
             paper_bgcolor: 'white',
             plot_bgcolor: 'white',
             margin: { t: 10, r: 10, b: 40, l: 70 },
+            showlegend: true,
+            legend: { orientation: 'h', y: 1.12, x: 0 },
           };
 
           this.hasChart = true;
@@ -811,11 +864,20 @@ export class App implements OnInit {
     const xA = toX(aMedian.length, yearsA);
     const xB = toX(bMedian.length, yearsB);
 
-    const allValues = [...aMedian, ...aP10, ...aP90, ...bMedian, ...bP10, ...bP90];
+    const allValues = [
+      ...aMedian,
+      ...aP10,
+      ...aP90,
+      ...bMedian,
+      ...bP10,
+      ...bP90,
+    ];
     const minY = Math.min(...allValues);
     const maxY = Math.max(...allValues);
 
     this.pathTraceCount = 0;
+    this.pathTraceDefaultColors = [];
+    this.pathTraceHighlightColors = [];
     this.overlayTraceIndices = { rangeLower: -1, rangeUpper: -1, median: -1 };
     this.showMedian.set(true);
     this.showRange.set(true);
