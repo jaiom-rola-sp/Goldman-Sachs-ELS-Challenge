@@ -82,8 +82,8 @@ input[type="range"]::-moz-range-thumb {
 
 :is(.dark) .term::after {
   background: #0d1e35;
-  color: #e8edf5;
-  border-color: #3a5a90;
+  color: #ffffff;
+  border-color: #7399c6;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 

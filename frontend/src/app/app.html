@@ -1,7 +1,7 @@
-<div class="font-sans min-h-screen bg-white dark:bg-[#070d16] text-[#231f20] dark:text-[#e8edf5] transition-colors duration-300">
+<div class="font-sans min-h-screen bg-white dark:bg-[#070d16] text-[#231f20] dark:text-white transition-colors duration-300">
 
   <!-- Header -->
-  <header class="flex items-center px-8 py-5 bg-[#00355f] dark:bg-[#060c18]">
+  <header class="flex items-center px-8 py-5 bg-[#00355f] dark:bg-[#00355f]">
     <img src="/download.png" alt="Goldman Sachs" class="h-10 object-contain invert mix-blend-screen" />
     <div class="flex-1 text-center pr-[140px]">
       <h1 class="text-2xl font-semibold tracking-widest text-white uppercase">Mutual Fund Calculator</h1>
@@ -21,7 +21,7 @@
       <div>
         <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-1">Select <span class="term" data-tooltip="A pooled investment that collects money from many investors to buy a diversified portfolio of stocks, bonds, or other securities.">Mutual Fund</span></label>
         <select [ngModel]="selectedFundId()" (ngModelChange)="selectedFundId.set($event)"
-          class="w-full border border-[#7399c6] dark:border-[#3a5a90] p-2 text-base outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-[#e8edf5]">
+          class="w-full rounded border border-[#7399c6] dark:border-[#7399c6] p-2 text-base outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-white">
           @for (fund of funds(); track fund.id) {
             <option [value]="fund.id">{{fund.name}} ({{fund.ticker}})</option>
           }
@@ -34,10 +34,10 @@
         <div class="flex gap-2">
           <input type="number" [ngModel]="principal()" (ngModelChange)="principal.set($event)"
             (blur)="onPrincipalBlur($event)" (focus)="principalError.set('')"
-            class="flex-1 border p-2 text-base outline-none bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-[#e8edf5] transition-colors"
-            [class]="principalError() ? 'border-red-500 focus:border-red-500' : 'border-[#7399c6] dark:border-[#3a5a90] focus:border-[#00355f] dark:focus:border-[#7399c6]'" />
+            class="flex-1 border p-2 text-base outline-none bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-white transition-colors"
+            [class]="principalError() ? 'rounded border-red-500 focus:border-red-500' : 'rounded border-[#7399c6] dark:border-[#7399c6] focus:border-[#00355f] dark:focus:border-[#7399c6]'" />
           <select [ngModel]="principalCurrency()" (ngModelChange)="principalCurrency.set($event)"
-            class="w-32 border border-[#7399c6] dark:border-[#3a5a90] p-2 text-base outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-[#e8edf5]">
+            class="w-32 rounded border border-[#7399c6] dark:border-[#7399c6] p-2 text-base outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-white">
             @for (c of currencies; track c.code) {
               <option [value]="c.code">{{ c.label }}</option>
             }
@@ -57,10 +57,10 @@
         <div class="flex gap-2">
           <input type="number" [ngModel]="annualContribution()" (ngModelChange)="annualContribution.set($event)"
             (blur)="onContributionBlur($event)" (focus)="contributionError.set('')"
-            class="flex-1 border p-2 text-base outline-none bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-[#e8edf5] transition-colors"
-            [class]="contributionError() ? 'border-red-500 focus:border-red-500' : 'border-[#7399c6] dark:border-[#3a5a90] focus:border-[#00355f] dark:focus:border-[#7399c6]'" />
+            class="flex-1 border p-2 text-base outline-none bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-white transition-colors"
+            [class]="contributionError() ? 'rounded border-red-500 focus:border-red-500' : 'rounded border-[#7399c6] dark:border-[#7399c6] focus:border-[#00355f] dark:focus:border-[#7399c6]'" />
           <select [ngModel]="contributionCurrency()" (ngModelChange)="contributionCurrency.set($event)"
-            class="w-32 border border-[#7399c6] dark:border-[#3a5a90] p-2 text-base outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-[#e8edf5]">
+            class="w-32 rounded border border-[#7399c6] dark:border-[#7399c6] p-2 text-base outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-white">
             @for (c of currencies; track c.code) {
               <option [value]="c.code">{{ c.label }}</option>
             }
@@ -80,10 +80,10 @@
         <div class="flex gap-2">
           <input type="number" [ngModel]="durationValue()" (ngModelChange)="durationValue.set($event)"
             (blur)="onDurationBlur($event)" (focus)="durationError.set('')"
-            class="flex-1 border p-2 text-base outline-none bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-[#e8edf5] transition-colors"
-            [class]="durationError() ? 'border-red-500 focus:border-red-500' : 'border-[#7399c6] dark:border-[#3a5a90] focus:border-[#00355f] dark:focus:border-[#7399c6]'" />
+            class="flex-1 border p-2 text-base outline-none bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-white transition-colors"
+            [class]="durationError() ? 'rounded border-red-500 focus:border-red-500' : 'rounded border-[#7399c6] dark:border-[#7399c6] focus:border-[#00355f] dark:focus:border-[#7399c6]'" />
           <select [ngModel]="durationUnit()" (ngModelChange)="durationUnit.set($event)"
-            class="w-32 border border-[#7399c6] dark:border-[#3a5a90] p-2 text-base outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-[#e8edf5]">
+            class="w-32 rounded border border-[#7399c6] dark:border-[#7399c6] p-2 text-base outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-white">
             <option value="years">Years</option>
             <option value="months">Months</option>
             <option value="days">Days</option>
@@ -111,7 +111,7 @@
 
     <!-- Right Column (Results Card) -->
     <div class="w-full md:w-1/2">
-      <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-8 flex flex-col items-center bg-white dark:bg-[#0d1e35]">
+      <div class="rounded border border-[#acd4f1] dark:border-[#7399c6] p-8 flex flex-col items-center bg-white dark:bg-[#0d1e35]">
 
         <!-- Projected Future Value -->
         <div class="mb-6 text-center w-full">
@@ -121,51 +121,51 @@
               {{ loading() ? '---' : result()!.median_value | currency:'USD':'symbol':'1.0-0' }}
             </div>
           } @else {
-            <div class="text-5xl font-light text-[#acd4f1] dark:text-[#3a5a90] leading-none">$ XX,XXX</div>
+            <div class="text-5xl font-light text-[#acd4f1] dark:text-[#6b8ab0] leading-none">$ XX,XXX</div>
           }
         </div>
 
-        <div class="w-full border-b border-[#acd4f1] dark:border-[#3a5a90] mb-6"></div>
+        <div class="w-full border-b border-[#acd4f1] dark:border-[#7399c6] mb-6"></div>
 
         <!-- Stats Row 1 -->
         <div class="flex w-full mb-4">
           <div class="flex-1 text-center px-3">
             <p class="text-xs font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-2"><span class="term" data-tooltip="The overall percentage gain on an investment relative to the amount originally invested.">Total Returns</span></p>
-            <div class="text-lg font-light text-[#00355f] dark:text-[#e8edf5]">
-              @if (totalReturn() !== null && !loading()) { {{ totalReturn() | percent:'1.0-0' }} } @else { <span class="text-[#acd4f1] dark:text-[#3a5a90]">XX%</span> }
+            <div class="text-lg font-light text-[#00355f] dark:text-white">
+              @if (totalReturn() !== null && !loading()) { {{ totalReturn() | percent:'1.0-0' }} } @else { <span class="text-[#acd4f1] dark:text-[#6b8ab0]">XX%</span> }
             </div>
           </div>
-          <div class="border-r border-[#acd4f1] dark:border-[#3a5a90]"></div>
+          <div class="border-r border-[#acd4f1] dark:border-[#7399c6]"></div>
           <div class="flex-1 text-center px-3">
             <p class="text-xs font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-2"><span class="term" data-tooltip="A measure of a fund's volatility relative to the market; above 1 means more volatile, below 1 means more stable.">Beta</span></p>
-            <div class="text-lg font-light text-[#00355f] dark:text-[#e8edf5]">
-              @if (selectedFund) { {{ selectedFund.beta | number:'1.2-2' }} } @else { <span class="text-[#acd4f1] dark:text-[#3a5a90]">X.XX</span> }
+            <div class="text-lg font-light text-[#00355f] dark:text-white">
+              @if (selectedFund) { {{ selectedFund.beta | number:'1.2-2' }} } @else { <span class="text-[#acd4f1] dark:text-[#6b8ab0]">X.XX</span> }
             </div>
           </div>
-          <div class="border-r border-[#acd4f1] dark:border-[#3a5a90]"></div>
+          <div class="border-r border-[#acd4f1] dark:border-[#7399c6]"></div>
           <div class="flex-1 text-center px-3">
             <p class="text-xs font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-2"><span class="term" data-tooltip="The annualized compound growth rate (CAGR) of the investment over the selected time period.">Annual Rate</span></p>
-            <div class="text-lg font-light text-[#00355f] dark:text-[#e8edf5]">
-              @if (annualRate() !== null && !loading()) { {{ annualRate() | percent:'1.1-1' }} } @else { <span class="text-[#acd4f1] dark:text-[#3a5a90]">X.X%</span> }
+            <div class="text-lg font-light text-[#00355f] dark:text-white">
+              @if (annualRate() !== null && !loading()) { {{ annualRate() | percent:'1.1-1' }} } @else { <span class="text-[#acd4f1] dark:text-[#6b8ab0]">X.X%</span> }
             </div>
           </div>
         </div>
 
-        <div class="w-full border-b border-[#acd4f1] dark:border-[#3a5a90] mb-6"></div>
+        <div class="w-full border-b border-[#acd4f1] dark:border-[#7399c6] mb-6"></div>
 
         <!-- Stats Row 2 -->
         <div class="flex w-full">
           <div class="flex-1 text-center pr-4">
             <p class="text-xs font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-2"><span class="term" data-tooltip="The 90th percentile result — only 10% of simulated scenarios ended higher than this value.">Top 10%</span> Best Case</p>
-            <div class="text-lg font-light text-[#00355f] dark:text-[#e8edf5]">
-              @if (result() && !loading()) { {{ result()!.percentile_90 | currency:'USD':'symbol':'1.0-0' }} } @else { <span class="text-[#acd4f1] dark:text-[#3a5a90]">$XX,XXX</span> }
+            <div class="text-lg font-light text-[#00355f] dark:text-white">
+              @if (result() && !loading()) { {{ result()!.percentile_90 | currency:'USD':'symbol':'1.0-0' }} } @else { <span class="text-[#acd4f1] dark:text-[#6b8ab0]">$XX,XXX</span> }
             </div>
           </div>
-          <div class="border-r border-[#acd4f1] dark:border-[#3a5a90]"></div>
+          <div class="border-r border-[#acd4f1] dark:border-[#7399c6]"></div>
           <div class="flex-1 text-center pl-4">
             <p class="text-xs font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-2"><span class="term" data-tooltip="The 10th percentile result — only 10% of simulated scenarios ended lower than this value.">Bottom 10%</span> Worst Case</p>
-            <div class="text-lg font-light text-[#00355f] dark:text-[#e8edf5]">
-              @if (result() && !loading()) { {{ result()!.percentile_10 | currency:'USD':'symbol':'1.0-0' }} } @else { <span class="text-[#acd4f1] dark:text-[#3a5a90]">$XX,XXX</span> }
+            <div class="text-lg font-light text-[#00355f] dark:text-white">
+              @if (result() && !loading()) { {{ result()!.percentile_10 | currency:'USD':'symbol':'1.0-0' }} } @else { <span class="text-[#acd4f1] dark:text-[#6b8ab0]">$XX,XXX</span> }
             </div>
           </div>
         </div>
@@ -178,29 +178,29 @@
 
   <!-- Full-width Plotly chart -->
   @if (hasChart) {
-    <div class="mt-8 mx-16 border border-[#acd4f1] dark:border-[#3a5a90] p-4 bg-white dark:bg-[#0d1e35] flex gap-4">
+    <div class="mt-8 mx-16 rounded border border-[#acd4f1] dark:border-[#7399c6] p-4 bg-white dark:bg-[#0d1e35] flex gap-4">
       <div class="flex-1 min-w-0">
         <p class="text-sm font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-2">Simulated Paths</p>
         <div id="plotly-inline"></div>
       </div>
       <!-- Overlay Controls -->
-      <div class="flex flex-col gap-3 justify-center pl-4 border-l border-[#acd4f1] dark:border-[#3a5a90] min-w-[140px]">
+      <div class="flex flex-col gap-3 justify-center pl-4 border-l border-[#acd4f1] dark:border-[#7399c6] min-w-[140px]">
         <p class="text-xs font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1] mb-1">Show Lines</p>
         <label class="flex items-center gap-2 cursor-pointer select-none">
           <input type="checkbox" [checked]="showMedian()" (change)="toggleOverlay('median')" class="accent-[#8B6F47] w-4 h-4" />
-          <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-[#e8edf5]">
+          <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-white">
             <span class="inline-block w-6 border-t-2 border-[#8B6F47]"></span>Median
           </span>
         </label>
         <label class="flex items-center gap-2 cursor-pointer select-none">
           <input type="checkbox" [checked]="showBest()" (change)="toggleOverlay('best')" class="accent-[#8B6F47] w-4 h-4" />
-          <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-[#e8edf5]">
+          <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-white">
             <span class="inline-block w-6 border-t-2 border-dashed border-[#8B6F47]"></span>Best (P90)
           </span>
         </label>
         <label class="flex items-center gap-2 cursor-pointer select-none">
           <input type="checkbox" [checked]="showWorst()" (change)="toggleOverlay('worst')" class="accent-[#8B6F47] w-4 h-4" />
-          <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-[#e8edf5]">
+          <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-white">
             <span class="inline-block w-6 border-t-2 border-dotted border-[#8B6F47]"></span>Worst (P10)
           </span>
         </label>
@@ -210,16 +210,16 @@
 
   <!-- Widgets Section -->
   <section class="mt-16 px-16 pb-24">
-    <div class="w-full border-t border-[#acd4f1] dark:border-[#3a5a90] pt-8">
+    <div class="w-full border-t border-[#acd4f1] dark:border-[#7399c6] pt-8">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
         <!-- Widget 1: Rule of 72 -->
-        <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-6 bg-white dark:bg-[#0d1e35]">
+        <div class="rounded border border-[#acd4f1] dark:border-[#7399c6] p-6 bg-white dark:bg-[#0d1e35]">
           <p class="text-xs font-semibold tracking-widest uppercase text-[#00355f] dark:text-[#7399c6] mb-1">Rule of 72 Calculator</p>
           <p class="text-sm text-[#58575a] dark:text-[#acd4f1] mb-5">Estimate how many years it takes to double your investment based on an <span class="term" data-tooltip="The assumed annual percentage return used to project how much an investment will grow over time.">expected growth rate</span>.</p>
           <div class="flex gap-4 items-center">
             <input type="number" [ngModel]="ruleOf72Rate()" (ngModelChange)="ruleOf72Rate.set($event)"
-              class="border border-[#7399c6] dark:border-[#3a5a90] p-2 w-24 text-center text-lg outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#070d16] text-[#231f20] dark:text-[#e8edf5]" placeholder="%"/>
+              class="rounded border border-[#7399c6] dark:border-[#7399c6] p-2 w-24 text-center text-lg outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#070d16] text-[#231f20] dark:text-white" placeholder="%"/>
             <span class="text-base font-light text-[#00355f] dark:text-[#acd4f1]">
               = {{ (72 / (ruleOf72Rate() || 1)) | number:'1.0-1' }} Years to Double
             </span>
@@ -227,39 +227,39 @@
         </div>
 
         <!-- Widget 2: Currency Converter -->
-        <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-6 bg-white dark:bg-[#0d1e35]">
+        <div class="rounded border border-[#acd4f1] dark:border-[#7399c6] p-6 bg-white dark:bg-[#0d1e35]">
           <p class="text-xs font-semibold tracking-widest uppercase text-[#00355f] dark:text-[#7399c6] mb-1">Currency Converter</p>
           <p class="text-sm text-[#58575a] dark:text-[#acd4f1] mb-5">Median projected value converted into major global currencies.</p>
-          <div class="flex flex-col gap-2 text-[#231f20] dark:text-[#e8edf5]">
-            <div class="flex justify-between border-b border-[#acd4f1] dark:border-[#3a5a90] pb-2 text-sm">
+          <div class="flex flex-col gap-2 text-[#231f20] dark:text-white">
+            <div class="flex justify-between border-b border-[#acd4f1] dark:border-[#7399c6] pb-2 text-sm">
               <span class="text-[#58575a] dark:text-[#acd4f1]">Euro (€)</span>
-              <span class="font-medium text-[#00355f] dark:text-[#e8edf5]">{{ (result()?.median_value || 0) * 0.92 | currency:'EUR':'symbol':'1.0-0' }}</span>
+              <span class="font-medium text-[#00355f] dark:text-white">{{ (result()?.median_value || 0) * 0.92 | currency:'EUR':'symbol':'1.0-0' }}</span>
             </div>
-            <div class="flex justify-between border-b border-[#acd4f1] dark:border-[#3a5a90] pb-2 text-sm">
+            <div class="flex justify-between border-b border-[#acd4f1] dark:border-[#7399c6] pb-2 text-sm">
               <span class="text-[#58575a] dark:text-[#acd4f1]">British Pound (£)</span>
-              <span class="font-medium text-[#00355f] dark:text-[#e8edf5]">{{ (result()?.median_value || 0) * 0.79 | currency:'GBP':'symbol':'1.0-0' }}</span>
+              <span class="font-medium text-[#00355f] dark:text-white">{{ (result()?.median_value || 0) * 0.79 | currency:'GBP':'symbol':'1.0-0' }}</span>
             </div>
             <div class="flex justify-between text-sm">
               <span class="text-[#58575a] dark:text-[#acd4f1]">Japanese Yen (¥)</span>
-              <span class="font-medium text-[#00355f] dark:text-[#e8edf5]">{{ (result()?.median_value || 0) * 150 | currency:'JPY':'symbol':'1.0-0' }}</span>
+              <span class="font-medium text-[#00355f] dark:text-white">{{ (result()?.median_value || 0) * 150 | currency:'JPY':'symbol':'1.0-0' }}</span>
             </div>
           </div>
         </div>
 
         <!-- Widget 3: Financial Literacy -->
-        <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-6 md:col-span-2 bg-white dark:bg-[#0d1e35]">
+        <div class="rounded border border-[#acd4f1] dark:border-[#7399c6] p-6 md:col-span-2 bg-white dark:bg-[#0d1e35]">
           <p class="text-xs font-semibold tracking-widest uppercase text-[#00355f] dark:text-[#7399c6] mb-4">Financial Literacy</p>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-sm text-[#58575a] dark:text-[#acd4f1]">
             <div>
-              <strong class="block text-[#231f20] dark:text-[#e8edf5] mb-2 border-b border-[#acd4f1] dark:border-[#3a5a90] pb-1 font-semibold">What is Beta?</strong>
+              <strong class="block text-[#231f20] dark:text-white mb-2 border-b border-[#acd4f1] dark:border-[#7399c6] pb-1 font-semibold">What is Beta?</strong>
               Think of Beta like a rollercoaster rating. A fund with a Beta of 2.0 doubles your gains in good times but doubles your losses in bad times. A Beta under 1 means a safer, more stable ride.
             </div>
             <div>
-              <strong class="block text-[#231f20] dark:text-[#e8edf5] mb-2 border-b border-[#acd4f1] dark:border-[#3a5a90] pb-1 font-semibold">What is Monte Carlo?</strong>
+              <strong class="block text-[#231f20] dark:text-white mb-2 border-b border-[#acd4f1] dark:border-[#7399c6] pb-1 font-semibold">What is Monte Carlo?</strong>
               Instead of guessing one perfect future, this calculator runs thousands of simulations with random good and bad years — giving a realistic picture of what might actually happen to your investment.
             </div>
             <div>
-              <strong class="block text-[#231f20] dark:text-[#e8edf5] mb-2 border-b border-[#acd4f1] dark:border-[#3a5a90] pb-1 font-semibold">The 10th & 90th Percentiles</strong>
+              <strong class="block text-[#231f20] dark:text-white mb-2 border-b border-[#acd4f1] dark:border-[#7399c6] pb-1 font-semibold">The 10th & 90th Percentiles</strong>
               The Top 10% is the dream scenario where everything goes right. The Bottom 10% is the worst case. A good financial plan survives even the bottom 10%.
             </div>
           </div>
@@ -272,7 +272,7 @@
   <!-- Theme Toggle -->
   <button
     (click)="toggleDarkMode()"
-    class="fixed bottom-6 right-6 w-12 h-12 bg-[#00355f] dark:bg-[#0d1e35] hover:bg-[#7399c6] dark:hover:bg-[#7399c6] border border-[#7399c6] dark:border-[#3a5a90] shadow-lg transition-colors z-50 flex items-center justify-center"
+    class="fixed bottom-6 right-6 w-12 h-12 bg-[#00355f] dark:bg-[#0d1e35] hover:bg-[#7399c6] dark:hover:bg-[#7399c6] rounded border border-[#7399c6] dark:border-[#7399c6] shadow-lg transition-colors z-50 flex items-center justify-center"
     [attr.aria-label]="isDarkMode() ? 'Switch to light mode' : 'Switch to dark mode'">
     <svg *ngIf="isDarkMode()" class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
       <path d="M12 3V1m0 22v-2m9-9h2M1 12h2m15.364-6.364l1.414-1.414M4.222 19.778l1.414-1.414m12.728 0l1.414 1.414M4.222 4.222l1.414 1.414M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
