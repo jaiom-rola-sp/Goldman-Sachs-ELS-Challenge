@@ -160,6 +160,16 @@
         </button>
       </div>
 
+      @if (canDownloadSimulationCsv()) {
+        <div class="mt-2">
+          <button
+            (click)="downloadSimulationCsv()"
+            [disabled]="loading()"
+            class="border border-[#00355f] dark:border-[#7399c6] text-[#00355f] dark:text-[#acd4f1] px-8 py-2.5 text-sm font-semibold tracking-widest uppercase hover:bg-[#f7fbff] dark:hover:bg-[#102844] disabled:opacity-40 transition-colors">
+            {{ isCompareMode() ? 'Download Comparison CSV' : 'Download Simulation CSV' }}
+          </button>
+        </div>
+      }
     </div>
 
     <div class="w-full md:w-1/2">

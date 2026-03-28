@@ -228,6 +228,285 @@ export class App implements OnInit {
     await this.runSimulation();
   }
 
+  canDownloadSimulationCsv(): boolean {
+    return !!this.result() || !!this.compareResult();
+  }
+
+  downloadSimulationCsv(): void {
+    if (this.compareResult()) {
+      this.downloadComparisonCsv();
+      return;
+    }
+
+    const simulation = this.result();
+    if (!simulation) return;
+
+    const fund = this.selectedFund;
+    const years = this.years();
+    const unit = this.durationUnit();
+
+    const rows: string[][] = [[
+      'dataset',
+      'fund_id',
+      'fund_ticker',
+      'fund_name',
+      'years',
+      'duration_unit',
+      'step_index',
+      'year_fraction',
+      'path_index',
+      'value',
+      'metric',
+    ]];
+
+    rows.push([
+      'summary',
+      fund?.id ?? '',
+      fund?.ticker ?? '',
+      fund?.name ?? '',
+      years.toString(),
+      unit,
+      '',
+      '',
+      '',
+      simulation.median_value.toString(),
+      'median_value',
+    ]);
+    rows.push([
+      'summary',
+      fund?.id ?? '',
+      fund?.ticker ?? '',
+      fund?.name ?? '',
+      years.toString(),
+      unit,
+      '',
+      '',
+      '',
+      simulation.percentile_10.toString(),
+      'percentile_10',
+    ]);
+    rows.push([
+      'summary',
+      fund?.id ?? '',
+      fund?.ticker ?? '',
+      fund?.name ?? '',
+      years.toString(),
+      unit,
+      '',
+      '',
+      '',
+      simulation.percentile_90.toString(),
+      'percentile_90',
+    ]);
+
+    this.appendPathRows(rows, 'percentile_10_path', simulation.percentile_10_path, years, fund?.id, fund?.ticker, fund?.name, unit);
+    this.appendPathRows(rows, 'median_path', simulation.median_path, years, fund?.id, fund?.ticker, fund?.name, unit);
+    this.appendPathRows(rows, 'percentile_90_path', simulation.percentile_90_path, years, fund?.id, fund?.ticker, fund?.name, unit);
+
+    (simulation.paths ?? []).forEach((path, pathIndex) => {
+      this.appendPathRows(rows, 'sample_path', path, years, fund?.id, fund?.ticker, fund?.name, unit, pathIndex);
+    });
+
+    (simulation.final_values ?? []).forEach((value, i) => {
+      rows.push([
+        'final_values',
+        fund?.id ?? '',
+        fund?.ticker ?? '',
+        fund?.name ?? '',
+        years.toString(),
+        unit,
+        '',
+        '',
+        i.toString(),
+        value.toString(),
+        'final_value',
+      ]);
+    });
+
+    const ticker = fund?.ticker ?? 'fund';
+    this.triggerCsvDownload(rows, `simulation-${ticker.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`);
+  }
+
+  private downloadComparisonCsv(): void {
+    const compare = this.compareResult();
+    if (!compare) return;
+
+    const rows: string[][] = [[
+      'dataset',
+      'fund_id',
+      'fund_ticker',
+      'fund_name',
+      'years',
+      'duration_unit',
+      'step_index',
+      'year_fraction',
+      'path_index',
+      'value',
+      'metric',
+    ]];
+
+    const yearsA = this.years();
+    const yearsB = this.syncInputs() ? this.years() : this.yearsB();
+    const unitA = this.durationUnit();
+    const unitB = this.syncInputs() ? this.durationUnit() : this.durationUnitB();
+
+    this.appendSimulationSection(rows, compare.fund_a.fund_id, compare.fund_a.ticker, compare.fund_a.fund_name, compare.fund_a.simulation, yearsA, unitA);
+    this.appendSimulationSection(rows, compare.fund_b.fund_id, compare.fund_b.ticker, compare.fund_b.fund_name, compare.fund_b.simulation, yearsB, unitB);
+
+    rows.push([
+      'comparison_summary',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      compare.comparison_summary.median_difference.toString(),
+      'median_difference',
+    ]);
+    rows.push([
+      'comparison_summary',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      compare.comparison_summary.median_difference_pct.toString(),
+      'median_difference_pct',
+    ]);
+
+    const name = `simulation-compare-${compare.fund_a.ticker.toLowerCase()}-vs-${compare.fund_b.ticker.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`;
+    this.triggerCsvDownload(rows, name);
+  }
+
+  private appendSimulationSection(
+    rows: string[][],
+    fundId: string,
+    ticker: string,
+    fundName: string,
+    simulation: MonteCarloResponse,
+    years: number,
+    unit: 'years' | 'months' | 'days',
+  ): void {
+    rows.push([
+      'summary',
+      fundId,
+      ticker,
+      fundName,
+      years.toString(),
+      unit,
+      '',
+      '',
+      '',
+      simulation.median_value.toString(),
+      'median_value',
+    ]);
+    rows.push([
+      'summary',
+      fundId,
+      ticker,
+      fundName,
+      years.toString(),
+      unit,
+      '',
+      '',
+      '',
+      simulation.percentile_10.toString(),
+      'percentile_10',
+    ]);
+    rows.push([
+      'summary',
+      fundId,
+      ticker,
+      fundName,
+      years.toString(),
+      unit,
+      '',
+      '',
+      '',
+      simulation.percentile_90.toString(),
+      'percentile_90',
+    ]);
+
+    this.appendPathRows(rows, 'percentile_10_path', simulation.percentile_10_path, years, fundId, ticker, fundName, unit);
+    this.appendPathRows(rows, 'median_path', simulation.median_path, years, fundId, ticker, fundName, unit);
+    this.appendPathRows(rows, 'percentile_90_path', simulation.percentile_90_path, years, fundId, ticker, fundName, unit);
+
+    (simulation.paths ?? []).forEach((path, pathIndex) => {
+      this.appendPathRows(rows, 'sample_path', path, years, fundId, ticker, fundName, unit, pathIndex);
+    });
+
+    (simulation.final_values ?? []).forEach((value, i) => {
+      rows.push([
+        'final_values',
+        fundId,
+        ticker,
+        fundName,
+        years.toString(),
+        unit,
+        '',
+        '',
+        i.toString(),
+        value.toString(),
+        'final_value',
+      ]);
+    });
+  }
+
+  private appendPathRows(
+    rows: string[][],
+    dataset: string,
+    path: number[] | undefined,
+    years: number,
+    fundId?: string,
+    ticker?: string,
+    fundName?: string,
+    unit: 'years' | 'months' | 'days' = 'years',
+    pathIndex?: number,
+  ): void {
+    if (!path || path.length === 0) return;
+    const step = path.length > 1 ? years / (path.length - 1) : 0;
+    path.forEach((value, i) => {
+      rows.push([
+        dataset,
+        fundId ?? '',
+        ticker ?? '',
+        fundName ?? '',
+        years.toString(),
+        unit,
+        i.toString(),
+        (i * step).toString(),
+        pathIndex !== undefined ? pathIndex.toString() : '',
+        value.toString(),
+        dataset,
+      ]);
+    });
+  }
+
+  private triggerCsvDownload(rows: string[][], filename: string): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const csv = rows.map((row) => row.map((cell) => this.escapeCsvCell(cell)).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  private escapeCsvCell(value: string): string {
+    const escaped = value.replace(/"/g, '""');
+    return /[",\n]/.test(escaped) ? `"${escaped}"` : escaped;
+  }
+
   private async getRates(): Promise<Record<string, number>> {
     if (this.cachedRates) return this.cachedRates;
     const res = await firstValueFrom(this.api.getExchangeRates());
