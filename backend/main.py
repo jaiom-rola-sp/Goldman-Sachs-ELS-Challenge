@@ -1,13 +1,13 @@
 # main.py
 
-import math
 import csv
+import math
 import os
 import random
 from typing import List, Optional
 
 import numpy as np
-from fastapi import FastAPI, Query, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -18,7 +18,7 @@ app = FastAPI(title="Mutual Fund Calculator API with Monte Carlo")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], # For dev purposes
+    allow_origins=["*"],  # For dev purposes
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -34,6 +34,29 @@ MIN_EXPECTED_RETURN = 0.01
 MAX_EXPECTED_RETURN = 0.25
 MIN_BETA = 0.2
 MAX_BETA = 3.0
+DEFAULT_EXPENSE_RATIO = 0.009
+MIN_EXPENSE_RATIO = 0.0
+MAX_EXPENSE_RATIO = 0.03
+
+# Fallback values used when expense ratio data is missing from CSV.
+EXPENSE_RATIO_BY_TICKER = {
+    "VFIAX": 0.0004,
+    "UOPIX": 0.0150,
+    "PRMTX": 0.0079,
+    "FCNTX": 0.0086,
+    "VWAHX": 0.0017,
+    "PRUFX": 0.0069,
+    "VTSAX": 0.0004,
+    "AEPGX": 0.0084,
+    "TRBCX": 0.0069,
+    "FOCPX": 0.0070,
+    "VWELX": 0.0025,
+    "VWINX": 0.0023,
+    "FSELX": 0.0067,
+    "SFTIX": 0.0104,
+    "RPMGX": 0.0076,
+}
+
 
 # -----------------------
 # Data Models
@@ -45,10 +68,13 @@ class MutualFund(BaseModel):
     category: str
     expected_return_rate: float
     beta: float
+    expense_ratio: float
+
 
 class FutureValueResponse(BaseModel):
     adjusted_rate: float
     future_value: float
+
 
 # Monte Carlo request & response models
 class MonteCarloRequest(BaseModel):
@@ -59,6 +85,24 @@ class MonteCarloRequest(BaseModel):
     simulations: int = 5000
     target: Optional[float] = None  # optional target for probability
 
+
+class CompareCommonParams(BaseModel):
+    principal: float
+    contribution: float = 0
+    years: float
+    simulations: int = 5000
+    target: Optional[float] = None
+
+
+class CompareRequest(BaseModel):
+    fund_a_id: str
+    fund_b_id: str
+    sync_inputs: bool = True
+    common_params: CompareCommonParams
+    fund_a_params: Optional[CompareCommonParams] = None
+    fund_b_params: Optional[CompareCommonParams] = None
+
+
 class MonteCarloResponse(BaseModel):
     median_value: float
     percentile_10: float
@@ -66,11 +110,58 @@ class MonteCarloResponse(BaseModel):
     goal_probability: Optional[float] = None
     paths: Optional[List[List[float]]] = None
     final_values: Optional[List[float]] = None
+    percentile_10_path: Optional[List[float]] = None
+    median_path: Optional[List[float]] = None
+    percentile_90_path: Optional[List[float]] = None
+
+
+class RiskMetrics(BaseModel):
+    std_dev_final_value: float
+    annual_return_mean: float
+    annual_return_std: float
+    sharpe_ratio: Optional[float] = None
+
+
+class FeeImpact(BaseModel):
+    expense_ratio: float
+    median_without_fees: float
+    median_with_fees: float
+    fee_cost: float
+
+
+class FundCompareResult(BaseModel):
+    fund_id: str
+    fund_name: str
+    ticker: str
+    expected_return: float
+    volatility: float
+    expense_ratio: float
+    simulation: MonteCarloResponse
+    risk_metrics: RiskMetrics
+    fee_impact: FeeImpact
+
+
+class ComparisonSummary(BaseModel):
+    median_difference: float
+    median_difference_pct: float
+    better_fund_id: Optional[str] = None
+    best_case_spread: float
+    worst_case_spread: float
+    sharpe_winner_id: Optional[str] = None
+    fee_cost_difference: float
+
+
+class CompareResponse(BaseModel):
+    fund_a: FundCompareResult
+    fund_b: FundCompareResult
+    comparison_summary: ComparisonSummary
+
 
 class CurrencyConvertRequest(BaseModel):
     amount: float
     from_currency: str
     to_currency: str
+
 
 class CurrencyConvertResponse(BaseModel):
     amount: float
@@ -78,6 +169,7 @@ class CurrencyConvertResponse(BaseModel):
     to_currency: str
     converted_amount: float
     rate: float
+
 
 # -----------------------
 # Data Layer
@@ -100,23 +192,44 @@ def normalize_beta(raw_value: float) -> float:
         return 1.0
     return max(MIN_BETA, min(MAX_BETA, raw_value))
 
+
+def normalize_expense_ratio(raw_value: float) -> float:
+    """Normalize annual expense ratio to a decimal range (e.g., 0.005 = 0.5%)."""
+    if not math.isfinite(raw_value):
+        return DEFAULT_EXPENSE_RATIO
+    value = float(raw_value)
+    if value < 0:
+        return DEFAULT_EXPENSE_RATIO
+    if value > 1:
+        # Support CSV values expressed as percentages like 0.40 or 1.25.
+        value = value / 100.0
+    return max(MIN_EXPENSE_RATIO, min(MAX_EXPENSE_RATIO, value))
+
+
 def load_funds():
     if not os.path.exists(DATA_PATH):
         raise FileNotFoundError(f"{DATA_PATH} not found. Run fetch_funds.py first.")
     with open(DATA_PATH, "r") as f:
         reader = csv.DictReader(f)
         for row in reader:
-            FUNDS.append(MutualFund.model_construct(
-                id=row["id"],
-                name=row["name"],
-                ticker=row["ticker"],
-                category=row["category"],
-                expected_return_rate=normalize_expected_return(float(row.get("expected_return_rate", 0.0))),
-                beta=normalize_beta(float(row.get("beta", 1.0)))
-            ))
+            ticker = row["ticker"]
+            expense_raw = float(row.get("expense_ratio", EXPENSE_RATIO_BY_TICKER.get(ticker, DEFAULT_EXPENSE_RATIO)))
+            FUNDS.append(
+                MutualFund.model_construct(
+                    id=row["id"],
+                    name=row["name"],
+                    ticker=ticker,
+                    category=row["category"],
+                    expected_return_rate=normalize_expected_return(float(row.get("expected_return_rate", 0.0))),
+                    beta=normalize_beta(float(row.get("beta", 1.0))),
+                    expense_ratio=normalize_expense_ratio(expense_raw),
+                )
+            )
+
 
 load_funds()
 FUNDS_BY_ID = {fund.id: fund for fund in FUNDS}
+
 
 # -----------------------
 # Helper Methods
@@ -125,29 +238,46 @@ def capm_rate(beta: float, expected_return: float, risk_free: float = RISK_FREE_
     """Capital Asset Pricing Model"""
     return risk_free + beta * (expected_return - risk_free)
 
+
 def calculate_future_value(principal: float, rate: float, years: int) -> float:
     """Continuous compounding FV = P * e^(r*t)"""
     return principal * math.exp(rate * years)
 
-def simulate_portfolio(principal: float, contribution: float, years: float, expected_return: float,
-                       volatility: float, simulations: int, target: Optional[float] = None) -> MonteCarloResponse:
-    """Monte Carlo simulation for a single fund"""
+
+def simulate_portfolio(
+    principal: float,
+    contribution: float,
+    years: float,
+    expected_return: float,
+    volatility: float,
+    simulations: int,
+    target: Optional[float] = None,
+) -> MonteCarloResponse:
+    """Monte Carlo simulation for a single fund."""
     final_values = []
     paths = []
     whole_years = int(years)
     frac = years - whole_years
+    step_count = whole_years + (1 if frac > 0 else 0)
+    path_buckets: List[List[float]] = [[] for _ in range(step_count + 1)]
 
     for i in range(simulations):
         value = principal
         path = [value]
+        path_buckets[0].append(value)
+
         for _ in range(whole_years):
             annual_return = random.normalvariate(expected_return, volatility)
             value = value * (1 + annual_return) + contribution
             path.append(value)
+            path_buckets[len(path) - 1].append(value)
+
         if frac > 0:
             annual_return = random.normalvariate(expected_return, volatility)
             value = value * (1 + annual_return * frac) + contribution * frac
             path.append(value)
+            path_buckets[len(path) - 1].append(value)
+
         final_values.append(value)
         if i < 100:  # Save first 100 paths for UI charting without crashing the browser
             paths.append(path)
@@ -159,14 +289,88 @@ def simulate_portfolio(principal: float, contribution: float, years: float, expe
     if target is not None:
         goal_probability = float(np.mean(np.array(final_values) >= target))
 
+    percentile_10_path = [float(np.percentile(bucket, 10)) for bucket in path_buckets]
+    median_path = [float(np.percentile(bucket, 50)) for bucket in path_buckets]
+    percentile_90_path = [float(np.percentile(bucket, 90)) for bucket in path_buckets]
+
     return MonteCarloResponse.model_construct(
         median_value=median_value,
         percentile_10=percentile_10,
         percentile_90=percentile_90,
         goal_probability=goal_probability,
         paths=paths,
-        final_values=final_values
+        final_values=final_values,
+        percentile_10_path=percentile_10_path,
+        median_path=median_path,
+        percentile_90_path=percentile_90_path,
     )
+
+
+def build_fund_simulation(fund: MutualFund, params: CompareCommonParams) -> FundCompareResult:
+    gross_expected_return = capm_rate(fund.beta, fund.expected_return_rate)
+    net_expected_return = gross_expected_return - fund.expense_ratio
+    volatility = fund.beta * 0.15
+
+    simulation = simulate_portfolio(
+        principal=params.principal,
+        contribution=params.contribution,
+        years=params.years,
+        expected_return=net_expected_return,
+        volatility=volatility,
+        simulations=params.simulations,
+        target=params.target,
+    )
+
+    no_fee_simulation = simulate_portfolio(
+        principal=params.principal,
+        contribution=params.contribution,
+        years=params.years,
+        expected_return=gross_expected_return,
+        volatility=volatility,
+        simulations=params.simulations,
+        target=params.target,
+    )
+
+    total_invested = max(params.principal + (params.contribution * params.years), 1e-9)
+    if params.years > 0:
+        annualized_returns = [
+            (max(v, 1e-9) / total_invested) ** (1 / params.years) - 1 for v in (simulation.final_values or [])
+        ]
+    else:
+        annualized_returns = [0.0 for _ in (simulation.final_values or [])]
+
+    annual_return_mean = float(np.mean(annualized_returns)) if annualized_returns else 0.0
+    annual_return_std = float(np.std(annualized_returns)) if annualized_returns else 0.0
+    sharpe_ratio = None
+    if annual_return_std > 1e-12:
+        sharpe_ratio = float((annual_return_mean - RISK_FREE_RATE) / annual_return_std)
+
+    risk_metrics = RiskMetrics.model_construct(
+        std_dev_final_value=float(np.std(simulation.final_values or [0.0])),
+        annual_return_mean=annual_return_mean,
+        annual_return_std=annual_return_std,
+        sharpe_ratio=sharpe_ratio,
+    )
+
+    fee_impact = FeeImpact.model_construct(
+        expense_ratio=fund.expense_ratio,
+        median_without_fees=float(no_fee_simulation.median_value),
+        median_with_fees=float(simulation.median_value),
+        fee_cost=float(max(no_fee_simulation.median_value - simulation.median_value, 0.0)),
+    )
+
+    return FundCompareResult.model_construct(
+        fund_id=fund.id,
+        fund_name=fund.name,
+        ticker=fund.ticker,
+        expected_return=net_expected_return,
+        volatility=volatility,
+        expense_ratio=fund.expense_ratio,
+        simulation=simulation,
+        risk_metrics=risk_metrics,
+        fee_impact=fee_impact,
+    )
+
 
 # -----------------------
 # Currency Rates (static, USD-based)
@@ -189,12 +393,13 @@ EXCHANGE_RATES = {
     "SEK": 10.42,
 }
 
+
 # -----------------------
 # Routes & Endpoints
 # -----------------------
 @app.get("/funds", response_model=List[MutualFund])
 def get_funds(category: Optional[str] = Query(None)):
-    """Return all funds, optionally filtered by category"""
+    """Return all funds, optionally filtered by category."""
     if category:
         filtered = [f for f in FUNDS if f.category.lower() == category.lower()]
         if not filtered:
@@ -202,21 +407,23 @@ def get_funds(category: Optional[str] = Query(None)):
         return filtered
     return FUNDS
 
+
 @app.get("/funds/{fund_id}", response_model=MutualFund)
 def get_fund(fund_id: str):
-    """Return a single fund by ID"""
+    """Return a single fund by ID."""
     fund = FUNDS_BY_ID.get(fund_id)
     if not fund:
         raise HTTPException(status_code=404, detail="Fund not found")
     return fund
 
+
 @app.get("/calculate", response_model=FutureValueResponse)
 def get_future_value(
     fund_id: str = Query(...),
     principal: float = Query(..., gt=0),
-    years: int = Query(..., gt=0, le=50)
+    years: int = Query(..., gt=0, le=50),
 ):
-    """CAPM-based future value calculation"""
+    """CAPM-based future value calculation."""
     fund = FUNDS_BY_ID.get(fund_id)
     if not fund:
         raise HTTPException(status_code=404, detail="Fund not found")
@@ -226,15 +433,16 @@ def get_future_value(
 
     return FutureValueResponse.model_construct(adjusted_rate=adjusted_rate, future_value=future_value)
 
+
 @app.post("/simulate", response_model=MonteCarloResponse)
 def post_simulate(req: MonteCarloRequest):
-    """Run Monte Carlo simulation"""
+    """Run Monte Carlo simulation."""
     fund = FUNDS_BY_ID.get(req.fund_id)
     if not fund:
         raise HTTPException(status_code=404, detail="Fund not found")
 
-    # CAPM-adjusted rate used as expected return
-    expected_return = capm_rate(fund.beta, fund.expected_return_rate)
+    # CAPM-adjusted rate net of fund fee.
+    expected_return = capm_rate(fund.beta, fund.expected_return_rate) - fund.expense_ratio
 
     # Use fund beta as rough proxy for volatility (simplified)
     volatility = fund.beta * 0.15  # e.g., 15% market volatility scaled by beta
@@ -246,18 +454,72 @@ def post_simulate(req: MonteCarloRequest):
         expected_return=expected_return,
         volatility=volatility,
         simulations=req.simulations,
-        target=req.target
+        target=req.target,
     )
     return result
 
+
+@app.post("/simulate/compare", response_model=CompareResponse)
+def compare_funds(req: CompareRequest):
+    fund_a = FUNDS_BY_ID.get(req.fund_a_id)
+    fund_b = FUNDS_BY_ID.get(req.fund_b_id)
+    if not fund_a or not fund_b:
+        raise HTTPException(status_code=404, detail="One or both funds not found")
+
+    params_a = req.common_params if req.sync_inputs or req.fund_a_params is None else req.fund_a_params
+    params_b = req.common_params if req.sync_inputs or req.fund_b_params is None else req.fund_b_params
+
+    if params_a.principal <= 0 or params_b.principal <= 0:
+        raise HTTPException(status_code=400, detail="Principal must be greater than 0")
+    if params_a.years <= 0 or params_b.years <= 0:
+        raise HTTPException(status_code=400, detail="Years must be greater than 0")
+    if params_a.simulations <= 0 or params_b.simulations <= 0:
+        raise HTTPException(status_code=400, detail="Simulations must be greater than 0")
+
+    result_a = build_fund_simulation(fund_a, params_a)
+    result_b = build_fund_simulation(fund_b, params_b)
+
+    median_diff = result_a.simulation.median_value - result_b.simulation.median_value
+    median_diff_pct = 0.0
+    if abs(result_b.simulation.median_value) > 1e-9:
+        median_diff_pct = median_diff / result_b.simulation.median_value
+
+    better_fund = None
+    if abs(median_diff) > 1e-6:
+        better_fund = result_a.fund_id if median_diff > 0 else result_b.fund_id
+
+    sharpe_winner = None
+    sharpe_a = result_a.risk_metrics.sharpe_ratio
+    sharpe_b = result_b.risk_metrics.sharpe_ratio
+    if sharpe_a is not None and sharpe_b is not None and abs(sharpe_a - sharpe_b) > 1e-9:
+        sharpe_winner = result_a.fund_id if sharpe_a > sharpe_b else result_b.fund_id
+
+    summary = ComparisonSummary.model_construct(
+        median_difference=float(median_diff),
+        median_difference_pct=float(median_diff_pct),
+        better_fund_id=better_fund,
+        best_case_spread=float(result_a.simulation.percentile_90 - result_b.simulation.percentile_90),
+        worst_case_spread=float(result_a.simulation.percentile_10 - result_b.simulation.percentile_10),
+        sharpe_winner_id=sharpe_winner,
+        fee_cost_difference=float(result_a.fee_impact.fee_cost - result_b.fee_impact.fee_cost),
+    )
+
+    return CompareResponse.model_construct(
+        fund_a=result_a,
+        fund_b=result_b,
+        comparison_summary=summary,
+    )
+
+
 @app.get("/currencies")
 def get_currencies():
-    """Return list of supported currency codes"""
+    """Return list of supported currency codes."""
     return {"currencies": sorted(EXCHANGE_RATES.keys())}
+
 
 @app.post("/convert", response_model=CurrencyConvertResponse)
 def convert_currency(req: CurrencyConvertRequest):
-    """Convert an amount between two currencies"""
+    """Convert an amount between two currencies."""
     from_cur = req.from_currency.upper()
     to_cur = req.to_currency.upper()
 
@@ -274,5 +536,5 @@ def convert_currency(req: CurrencyConvertRequest):
         from_currency=from_cur,
         to_currency=to_cur,
         converted_amount=round(converted, 4),
-        rate=round(rate, 6)
+        rate=round(rate, 6),
     )

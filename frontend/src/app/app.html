@@ -1,35 +1,62 @@
 <div class="font-sans min-h-screen bg-white dark:bg-[#070d16] text-[#231f20] dark:text-white transition-colors duration-300">
-
-  <!-- Header -->
   <header class="grid grid-cols-[1fr_auto_1fr] items-center px-8 py-5 bg-[#00355f] dark:bg-[#00355f]">
     <img src="/download.png" alt="Goldman Sachs" class="h-10 object-contain invert mix-blend-screen" />
-    <h1 class="text-2xl font-semibold tracking-widest text-white uppercase whitespace-nowrap">Mutual Fund Calculator</h1>
-    <div></div>
+    <div class="flex-1 text-center pr-35">
+      <h1 class="text-2xl font-semibold tracking-widest text-white uppercase">Mutual Fund Calculator</h1>
+    </div>
   </header>
 
-  <!-- Thin accent bar -->
   <div class="h-1 bg-[#7399c6]"></div>
 
-  <!-- Main Content Layout -->
   <main class="mt-12 px-16 flex flex-col md:flex-row gap-16 items-start">
-
-    <!-- Left Column (Form) -->
     <div class="w-full md:w-1/2 flex flex-col gap-5">
+      <div class="flex gap-2">
+        <button
+          (click)="onCompareModeChange(false)"
+          [class]="isCompareMode() ? 'px-4 py-2 text-xs font-semibold tracking-wider uppercase border border-[#7399c6] text-[#00355f] dark:text-[#acd4f1]' : 'px-4 py-2 text-xs font-semibold tracking-wider uppercase bg-[#00355f] text-white border border-[#00355f]'">
+          Single Fund
+        </button>
+        <button
+          (click)="onCompareModeChange(true)"
+          [class]="isCompareMode() ? 'px-4 py-2 text-xs font-semibold tracking-wider uppercase bg-[#00355f] text-white border border-[#00355f]' : 'px-4 py-2 text-xs font-semibold tracking-wider uppercase border border-[#7399c6] text-[#00355f] dark:text-[#acd4f1]'">
+          Compare
+        </button>
+      </div>
 
-      <!-- Select Fund -->
       <div>
-        <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-1">Select <span class="term" data-tooltip="A pooled investment that collects money from many investors to buy a diversified portfolio of stocks, bonds, or other securities.">Mutual Fund</span></label>
+        <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-1">Fund A</label>
         <select [ngModel]="selectedFundId()" (ngModelChange)="selectedFundId.set($event)"
           class="w-full rounded border border-[#7399c6] dark:border-[#7399c6] p-2 text-base outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-white">
           @for (fund of funds(); track fund.id) {
-            <option [value]="fund.id">{{fund.name}} ({{fund.ticker}})</option>
+            <option [value]="fund.id">{{fund.name}} ({{fund.ticker}} | Beta {{fund.beta | number:'1.2-2'}})</option>
           }
         </select>
       </div>
 
-      <!-- Initial Investment -->
+      @if (isCompareMode()) {
+        <div>
+          <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-1">Fund B</label>
+          <select [ngModel]="selectedCompareFundId()" (ngModelChange)="selectedCompareFundId.set($event)"
+            class="w-full border border-[#7399c6] dark:border-[#3a5a90] p-2 text-base outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-[#e8edf5]">
+            @for (fund of funds(); track fund.id) {
+              <option [value]="fund.id">{{fund.name}} ({{fund.ticker}} | Beta {{fund.beta | number:'1.2-2'}} | Fee {{fund.expense_ratio | percent:'1.2-2'}})</option>
+            }
+          </select>
+          @if (selectedFundId() === selectedCompareFundId()) {
+            <div class="mt-2 text-sm text-red-500">Choose two different funds to compare.</div>
+          }
+        </div>
+
+        <label class="inline-flex items-center gap-2 text-sm text-[#58575a] dark:text-[#acd4f1]">
+          <input type="checkbox" [ngModel]="syncInputs()" (ngModelChange)="syncInputs.set($event)" class="accent-[#00355f] w-4 h-4" />
+          Sync Inputs (same principal, contribution, and duration for Fund A and Fund B)
+        </label>
+      }
+
       <div>
-        <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-1">Initial Investment ({{ currencySymbol() }})</label>
+        <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-1">
+          {{ isCompareMode() && !syncInputs() ? 'Fund A Initial Investment' : 'Initial Investment' }} ({{ currencySymbol() }})
+        </label>
         <div class="flex gap-2">
           <input type="number" [ngModel]="principal()" (ngModelChange)="principal.set($event)"
             (blur)="onPrincipalBlur($event)" (focus)="principalError.set('')"
@@ -43,16 +70,14 @@
           </select>
         </div>
         @if (principalError()) {
-          <div class="flex items-start gap-1.5 mt-1.5 text-red-500 text-sm">
-            <svg class="w-4 h-4 mt-0.5 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10A8 8 0 11 2 10a8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
-            {{ principalError() }}
-          </div>
+          <div class="mt-1.5 text-red-500 text-sm">{{ principalError() }}</div>
         }
       </div>
 
-      <!-- Annual Contribution -->
       <div>
-        <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-1">Annual Contribution ({{ contributionCurrencySymbol() }})</label>
+        <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-1">
+          {{ isCompareMode() && !syncInputs() ? 'Fund A Annual Contribution' : 'Annual Contribution' }} ({{ contributionCurrencySymbol() }})
+        </label>
         <div class="flex gap-2">
           <input type="number" [ngModel]="annualContribution()" (ngModelChange)="annualContribution.set($event)"
             (blur)="onContributionBlur($event)" (focus)="contributionError.set('')"
@@ -66,16 +91,14 @@
           </select>
         </div>
         @if (contributionError()) {
-          <div class="flex items-start gap-1.5 mt-1.5 text-red-500 text-sm">
-            <svg class="w-4 h-4 mt-0.5 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10A8 8 0 11 2 10a8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
-            {{ contributionError() }}
-          </div>
+          <div class="mt-1.5 text-red-500 text-sm">{{ contributionError() }}</div>
         }
       </div>
 
-      <!-- Investment Duration -->
       <div>
-        <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-1">Investment Duration</label>
+        <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-1">
+          {{ isCompareMode() && !syncInputs() ? 'Fund A Investment Duration' : 'Investment Duration' }}
+        </label>
         <div class="flex gap-2">
           <input type="number" [ngModel]="durationValue()" (ngModelChange)="durationValue.set($event)"
             (blur)="onDurationBlur($event)" (focus)="durationError.set('')"
@@ -89,28 +112,59 @@
           </select>
         </div>
         @if (durationError()) {
-          <div class="flex items-start gap-1.5 mt-1.5 text-red-500 text-sm">
-            <svg class="w-4 h-4 mt-0.5 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10A8 8 0 11 2 10a8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
-            {{ durationError() }}
-          </div>
+          <div class="mt-1.5 text-red-500 text-sm">{{ durationError() }}</div>
         }
       </div>
 
-      <!-- Calculate Button -->
+      @if (isCompareMode() && !syncInputs()) {
+        <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-4 bg-[#f7fbff] dark:bg-[#0d1e35]">
+          <p class="text-xs font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1] mb-3">Fund B Custom Inputs</p>
+
+          <div class="mb-3">
+            <label class="block text-xs font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-1">Fund B Initial Investment ({{ currencySymbol() }})</label>
+            <input type="number" [ngModel]="principalB()" (ngModelChange)="principalB.set($event)"
+              class="w-full border border-[#7399c6] dark:border-[#3a5a90] p-2 bg-white dark:bg-[#070d16]" />
+          </div>
+
+          <div class="mb-3">
+            <label class="block text-xs font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-1">Fund B Annual Contribution ({{ contributionCurrencySymbol() }})</label>
+            <input type="number" [ngModel]="annualContributionB()" (ngModelChange)="annualContributionB.set($event)"
+              class="w-full border border-[#7399c6] dark:border-[#3a5a90] p-2 bg-white dark:bg-[#070d16]" />
+          </div>
+
+          <div class="flex gap-2">
+            <div class="flex-1">
+              <label class="block text-xs font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-1">Fund B Duration</label>
+              <input type="number" [ngModel]="durationValueB()" (ngModelChange)="durationValueB.set($event)"
+                class="w-full border border-[#7399c6] dark:border-[#3a5a90] p-2 bg-white dark:bg-[#070d16]" />
+            </div>
+            <div class="w-32">
+              <label class="block text-xs font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-1">Unit</label>
+              <select [ngModel]="durationUnitB()" (ngModelChange)="durationUnitB.set($event)"
+                class="w-full border border-[#7399c6] dark:border-[#3a5a90] p-2 bg-white dark:bg-[#070d16]">
+                <option value="years">Years</option>
+                <option value="months">Months</option>
+                <option value="days">Days</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      }
+
       <div class="mt-2">
         <button
-          (click)="runSimulation()"
-          [disabled]="loading()"
+          (click)="runCalculation()"
+          [disabled]="loading() || (isCompareMode() && selectedFundId() === selectedCompareFundId())"
           class="bg-[#00355f] dark:bg-[#7399c6] text-white px-8 py-2.5 text-sm font-semibold tracking-widest uppercase hover:bg-[#7399c6] dark:hover:bg-[#acd4f1] disabled:opacity-40 transition-colors">
-          {{ loading() ? 'Calculating...' : 'Calculate' }}
+          {{ loading() ? 'Calculating...' : (isCompareMode() ? 'Compare Funds' : 'Calculate') }}
         </button>
       </div>
 
     </div>
 
-    <!-- Right Column (Results Card) -->
     <div class="w-full md:w-1/2">
-      <div class="rounded border border-[#acd4f1] dark:border-[#7399c6] p-8 flex flex-col items-center bg-white dark:bg-[#0d1e35]">
+      @if (!isCompareMode()) {
+        <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-8 flex flex-col items-center bg-white dark:bg-[#0d1e35]">
 
         <!-- Projected Future Value -->
         <div class="mb-6 text-center w-full">
@@ -120,102 +174,170 @@
               {{ loading() ? '---' : result()!.median_value | currency:'USD':'symbol':'1.0-0' }}
             </div>
           } @else {
-            <div class="text-5xl font-light text-[#acd4f1] dark:text-[#6b8ab0] leading-none">$ XX,XXX</div>
+            <div class="text-5xl font-light text-[#acd4f1] dark:text-[#3a5a90] leading-none">$ XX,XXX</div>
           }
         </div>
 
-        <div class="w-full border-b border-[#acd4f1] dark:border-[#7399c6] mb-6"></div>
+        <div class="w-full border-b border-[#acd4f1] dark:border-[#3a5a90] mb-6"></div>
 
         <!-- Stats Row 1 -->
         <div class="flex w-full mb-4">
           <div class="flex-1 text-center px-3">
             <p class="text-xs font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-2"><span class="term" data-tooltip="The overall percentage gain on an investment relative to the amount originally invested.">Total Returns</span></p>
-            <div class="text-lg font-light text-[#00355f] dark:text-white">
-              @if (totalReturn() !== null && !loading()) { {{ totalReturn() | percent:'1.0-0' }} } @else { <span class="text-[#acd4f1] dark:text-[#6b8ab0]">XX%</span> }
+            <div class="text-lg font-light text-[#00355f] dark:text-[#e8edf5]">
+              @if (totalReturn() !== null && !loading()) { {{ totalReturn() | percent:'1.0-0' }} } @else { <span class="text-[#acd4f1] dark:text-[#3a5a90]">XX%</span> }
             </div>
           </div>
-          <div class="border-r border-[#acd4f1] dark:border-[#7399c6]"></div>
+          <div class="border-r border-[#acd4f1] dark:border-[#3a5a90]"></div>
           <div class="flex-1 text-center px-3">
             <p class="text-xs font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-2"><span class="term" data-tooltip="A measure of a fund's volatility relative to the market; above 1 means more volatile, below 1 means more stable.">Beta</span></p>
-            <div class="text-lg font-light text-[#00355f] dark:text-white">
-              @if (selectedFund) { {{ selectedFund.beta | number:'1.2-2' }} } @else { <span class="text-[#acd4f1] dark:text-[#6b8ab0]">X.XX</span> }
+            <div class="text-lg font-light text-[#00355f] dark:text-[#e8edf5]">
+              @if (selectedFund) { {{ selectedFund.beta | number:'1.2-2' }} } @else { <span class="text-[#acd4f1] dark:text-[#3a5a90]">X.XX</span> }
             </div>
           </div>
-          <div class="border-r border-[#acd4f1] dark:border-[#7399c6]"></div>
+          <div class="border-r border-[#acd4f1] dark:border-[#3a5a90]"></div>
           <div class="flex-1 text-center px-3">
             <p class="text-xs font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-2"><span class="term" data-tooltip="The annualized compound growth rate (CAGR) of the investment over the selected time period.">Annual Rate</span></p>
-            <div class="text-lg font-light text-[#00355f] dark:text-white">
-              @if (annualRate() !== null && !loading()) { {{ annualRate() | percent:'1.1-1' }} } @else { <span class="text-[#acd4f1] dark:text-[#6b8ab0]">X.X%</span> }
+            <div class="text-lg font-light text-[#00355f] dark:text-[#e8edf5]">
+              @if (annualRate() !== null && !loading()) { {{ annualRate() | percent:'1.1-1' }} } @else { <span class="text-[#acd4f1] dark:text-[#3a5a90]">X.X%</span> }
             </div>
           </div>
         </div>
 
-        <div class="w-full border-b border-[#acd4f1] dark:border-[#7399c6] mb-6"></div>
+        <div class="w-full border-b border-[#acd4f1] dark:border-[#3a5a90] mb-6"></div>
 
         <!-- Stats Row 2 -->
         <div class="flex w-full">
           <div class="flex-1 text-center pr-4">
             <p class="text-xs font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-2"><span class="term" data-tooltip="The 90th percentile result — only 10% of simulated scenarios ended higher than this value.">Top 10%</span> Best Case</p>
-            <div class="text-lg font-light text-[#00355f] dark:text-white">
-              @if (result() && !loading()) { {{ result()!.percentile_90 | currency:'USD':'symbol':'1.0-0' }} } @else { <span class="text-[#acd4f1] dark:text-[#6b8ab0]">$XX,XXX</span> }
+            <div class="text-lg font-light text-[#00355f] dark:text-[#e8edf5]">
+              @if (result() && !loading()) { {{ result()!.percentile_90 | currency:'USD':'symbol':'1.0-0' }} } @else { <span class="text-[#acd4f1] dark:text-[#3a5a90]">$XX,XXX</span> }
             </div>
           </div>
-          <div class="border-r border-[#acd4f1] dark:border-[#7399c6]"></div>
+          <div class="border-r border-[#acd4f1] dark:border-[#3a5a90]"></div>
           <div class="flex-1 text-center pl-4">
             <p class="text-xs font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-2"><span class="term" data-tooltip="The 10th percentile result — only 10% of simulated scenarios ended lower than this value.">Bottom 10%</span> Worst Case</p>
-            <div class="text-lg font-light text-[#00355f] dark:text-white">
-              @if (result() && !loading()) { {{ result()!.percentile_10 | currency:'USD':'symbol':'1.0-0' }} } @else { <span class="text-[#acd4f1] dark:text-[#6b8ab0]">$XX,XXX</span> }
+            <div class="text-lg font-light text-[#00355f] dark:text-[#e8edf5]">
+              @if (result() && !loading()) { {{ result()!.percentile_10 | currency:'USD':'symbol':'1.0-0' }} } @else { <span class="text-[#acd4f1] dark:text-[#3a5a90]">$XX,XXX</span> }
             </div>
           </div>
         </div>
-
       </div>
+      }
 
+      @if (isCompareMode()) {
+        <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-6 bg-white dark:bg-[#0d1e35]">
+          <p class="text-xs font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1] mb-5">Comparison Summary</p>
+
+          @if (compareResult()) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+              <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-4">
+                <p class="text-xs uppercase tracking-wide text-[#58575a] dark:text-[#acd4f1]">{{ compareResult()!.fund_a.ticker }} Median</p>
+                <p class="text-2xl font-semibold" [class]="medianBadgeClassA()">{{ compareResult()!.fund_a.simulation.median_value | currency:'USD':'symbol':'1.0-0' }}</p>
+              </div>
+              <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-4">
+                <p class="text-xs uppercase tracking-wide text-[#58575a] dark:text-[#acd4f1]">{{ compareResult()!.fund_b.ticker }} Median</p>
+                <p class="text-2xl font-semibold" [class]="medianBadgeClassB()">{{ compareResult()!.fund_b.simulation.median_value | currency:'USD':'symbol':'1.0-0' }}</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+              <div class="p-3 border border-[#acd4f1] dark:border-[#3a5a90]">
+                <p class="text-xs uppercase tracking-wide text-[#58575a] dark:text-[#acd4f1]">Median Difference</p>
+                <p class="text-lg font-semibold">{{ compareResult()!.comparison_summary.median_difference | currency:'USD':'symbol':'1.0-0' }}</p>
+                <p class="text-sm text-[#58575a] dark:text-[#acd4f1]">{{ compareResult()!.comparison_summary.median_difference_pct | percent:'1.1-1' }}</p>
+              </div>
+              <div class="p-3 border border-[#acd4f1] dark:border-[#3a5a90]">
+                <p class="text-xs uppercase tracking-wide text-[#58575a] dark:text-[#acd4f1]">P90 / P10 Spread Difference</p>
+                <p class="text-sm">Best Case Spread: {{ compareResult()!.comparison_summary.best_case_spread | currency:'USD':'symbol':'1.0-0' }}</p>
+                <p class="text-sm">Worst Case Spread: {{ compareResult()!.comparison_summary.worst_case_spread | currency:'USD':'symbol':'1.0-0' }}</p>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto mb-6">
+              <table class="w-full text-sm border border-[#acd4f1] dark:border-[#3a5a90]">
+                <thead class="bg-[#f7fbff] dark:bg-[#102844]">
+                  <tr>
+                    <th class="text-left p-2 border-b border-[#acd4f1] dark:border-[#3a5a90]">Metric</th>
+                    <th class="text-left p-2 border-b border-[#acd4f1] dark:border-[#3a5a90]">{{ compareResult()!.fund_a.ticker }}</th>
+                    <th class="text-left p-2 border-b border-[#acd4f1] dark:border-[#3a5a90]">{{ compareResult()!.fund_b.ticker }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="p-2 border-b border-[#acd4f1] dark:border-[#3a5a90]">Sharpe Ratio</td>
+                    <td class="p-2 border-b border-[#acd4f1] dark:border-[#3a5a90]">{{ compareResult()!.fund_a.risk_metrics.sharpe_ratio ?? 0 | number:'1.2-2' }}</td>
+                    <td class="p-2 border-b border-[#acd4f1] dark:border-[#3a5a90]">{{ compareResult()!.fund_b.risk_metrics.sharpe_ratio ?? 0 | number:'1.2-2' }}</td>
+                  </tr>
+                  <tr>
+                    <td class="p-2 border-b border-[#acd4f1] dark:border-[#3a5a90]">Std Dev (Final Value)</td>
+                    <td class="p-2 border-b border-[#acd4f1] dark:border-[#3a5a90]">{{ compareResult()!.fund_a.risk_metrics.std_dev_final_value | currency:'USD':'symbol':'1.0-0' }}</td>
+                    <td class="p-2 border-b border-[#acd4f1] dark:border-[#3a5a90]">{{ compareResult()!.fund_b.risk_metrics.std_dev_final_value | currency:'USD':'symbol':'1.0-0' }}</td>
+                  </tr>
+                  <tr>
+                    <td class="p-2">Annual Return Std Dev</td>
+                    <td class="p-2">{{ compareResult()!.fund_a.risk_metrics.annual_return_std | percent:'1.2-2' }}</td>
+                    <td class="p-2">{{ compareResult()!.fund_b.risk_metrics.annual_return_std | percent:'1.2-2' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-4 bg-[#f7fbff] dark:bg-[#102844]">
+                <p class="text-xs uppercase tracking-wide text-[#58575a] dark:text-[#acd4f1]">{{ compareResult()!.fund_a.ticker }} Fee Impact</p>
+                <p class="text-sm mt-1">Expense Ratio: {{ compareResult()!.fund_a.fee_impact.expense_ratio | percent:'1.2-2' }}</p>
+                <p class="text-sm">Cost of Fees: {{ compareResult()!.fund_a.fee_impact.fee_cost | currency:'USD':'symbol':'1.0-0' }}</p>
+              </div>
+              <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-4 bg-[#f7fbff] dark:bg-[#102844]">
+                <p class="text-xs uppercase tracking-wide text-[#58575a] dark:text-[#acd4f1]">{{ compareResult()!.fund_b.ticker }} Fee Impact</p>
+                <p class="text-sm mt-1">Expense Ratio: {{ compareResult()!.fund_b.fee_impact.expense_ratio | percent:'1.2-2' }}</p>
+                <p class="text-sm">Cost of Fees: {{ compareResult()!.fund_b.fee_impact.fee_cost | currency:'USD':'symbol':'1.0-0' }}</p>
+              </div>
+            </div>
+          } @else {
+            <div class="text-[#58575a] dark:text-[#acd4f1] text-sm">Run a comparison to view side-by-side metrics and fee impact.</div>
+          }
+        </div>
+      }
     </div>
-
   </main>
 
-  <!-- Full-width Plotly chart -->
   @if (hasChart) {
     <div class="mt-8 mx-16 rounded border border-[#acd4f1] dark:border-[#7399c6] p-4 bg-white dark:bg-[#0d1e35] flex gap-4">
       <div class="flex-1 min-w-0">
-        <p class="text-sm font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-2">Simulated Paths</p>
+        <p class="text-sm font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-2">
+          {{ isCompareMode() ? 'Median Path Overlay (Fund A vs Fund B)' : 'Simulated Paths' }}
+        </p>
         <div id="plotly-inline"></div>
       </div>
       <!-- Overlay Controls -->
-      <div class="flex flex-col gap-3 justify-center pl-4 border-l border-[#acd4f1] dark:border-[#7399c6] min-w-[140px]">
-        <p class="text-xs font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1] mb-1">Show Lines</p>
+      <div class="flex flex-col gap-3 justify-center pl-4 border-l border-[#acd4f1] dark:border-[#3a5a90] min-w-35">
+        <p class="text-xs font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1] mb-1">Show Overlays</p>
         <label class="flex items-center gap-2 cursor-pointer select-none">
           <input type="checkbox" [checked]="showMedian()" (change)="toggleOverlay('median')" class="accent-[#8B6F47] w-4 h-4" />
-          <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-white">
+          <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-[#e8edf5]">
             <span class="inline-block w-6 border-t-2 border-[#8B6F47]"></span>Median
           </span>
         </label>
         <label class="flex items-center gap-2 cursor-pointer select-none">
-          <input type="checkbox" [checked]="showBest()" (change)="toggleOverlay('best')" class="accent-[#8B6F47] w-4 h-4" />
-          <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-white">
-            <span class="inline-block w-6 border-t-2 border-dashed border-[#8B6F47]"></span>Best (P90)
-          </span>
-        </label>
-        <label class="flex items-center gap-2 cursor-pointer select-none">
-          <input type="checkbox" [checked]="showWorst()" (change)="toggleOverlay('worst')" class="accent-[#8B6F47] w-4 h-4" />
-          <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-white">
-            <span class="inline-block w-6 border-t-2 border-dotted border-[#8B6F47]"></span>Worst (P10)
+          <input type="checkbox" [checked]="showRange()" (change)="toggleOverlay('range')" class="accent-[#8B6F47] w-4 h-4" />
+          <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-[#e8edf5]">
+            <span class="inline-block w-6 h-2 bg-[#8B6F47]/25 border border-[#8B6F47]/40"></span>P10-P90 Range
           </span>
         </label>
       </div>
     </div>
   }
 
-  <!-- Widgets Section -->
   <section class="mt-16 px-16 pb-24">
     <div class="w-full border-t border-[#acd4f1] dark:border-[#7399c6] pt-8">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
         <!-- Widget 1: Rule of 72 -->
-        <div class="rounded border border-[#acd4f1] dark:border-[#7399c6] p-6 bg-white dark:bg-[#0d1e35]">
+        <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-6 bg-white dark:bg-[#0d1e35]">
           <p class="text-xs font-semibold tracking-widest uppercase text-[#00355f] dark:text-[#7399c6] mb-1">Rule of 72 Calculator</p>
-          <p class="text-sm text-[#58575a] dark:text-[#acd4f1] mb-5">Estimate how many years it takes to double your investment based on an <span class="term" data-tooltip="The assumed annual percentage return used to project how much an investment will grow over time.">expected growth rate</span>.</p>
+          <p class="text-sm text-[#58575a] dark:text-[#acd4f1] mb-5">Estimate how many years it takes to double your investment based on an expected growth rate.</p>
           <div class="flex gap-4 items-center">
             <input type="number" [ngModel]="ruleOf72Rate()" (ngModelChange)="ruleOf72Rate.set($event)"
               class="rounded border border-[#7399c6] dark:border-[#7399c6] p-2 w-24 text-center text-lg outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#070d16] text-[#231f20] dark:text-white" placeholder="%"/>
@@ -226,7 +348,7 @@
         </div>
 
         <!-- Widget 2: Currency Converter -->
-        <div class="rounded border border-[#acd4f1] dark:border-[#7399c6] p-6 bg-white dark:bg-[#0d1e35]">
+        <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-6 bg-white dark:bg-[#0d1e35]">
           <p class="text-xs font-semibold tracking-widest uppercase text-[#00355f] dark:text-[#7399c6] mb-1">Currency Converter</p>
           <p class="text-sm text-[#58575a] dark:text-[#acd4f1] mb-5">Median projected value converted into major global currencies.</p>
           <div class="flex flex-col gap-2 text-[#231f20] dark:text-white">
@@ -246,7 +368,7 @@
         </div>
 
         <!-- Widget 3: Financial Literacy -->
-        <div class="rounded border border-[#acd4f1] dark:border-[#7399c6] p-6 md:col-span-2 bg-white dark:bg-[#0d1e35]">
+        <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-6 md:col-span-2 bg-white dark:bg-[#0d1e35]">
           <p class="text-xs font-semibold tracking-widest uppercase text-[#00355f] dark:text-[#7399c6] mb-4">Financial Literacy</p>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-sm text-[#58575a] dark:text-[#acd4f1]">
             <div>
@@ -254,21 +376,19 @@
               Think of Beta like a rollercoaster rating. A fund with a Beta of 2.0 doubles your gains in good times but doubles your losses in bad times. A Beta under 1 means a safer, more stable ride.
             </div>
             <div>
-              <strong class="block text-[#231f20] dark:text-white mb-2 border-b border-[#acd4f1] dark:border-[#7399c6] pb-1 font-semibold">What is Monte Carlo?</strong>
+              <strong class="block text-[#231f20] dark:text-[#e8edf5] mb-2 border-b border-[#acd4f1] dark:border-[#3a5a90] pb-1 font-semibold">What is Monte Carlo?</strong>
               Instead of guessing one perfect future, this calculator runs thousands of simulations with random good and bad years — giving a realistic picture of what might actually happen to your investment.
             </div>
             <div>
-              <strong class="block text-[#231f20] dark:text-white mb-2 border-b border-[#acd4f1] dark:border-[#7399c6] pb-1 font-semibold">The 10th & 90th Percentiles</strong>
+              <strong class="block text-[#231f20] dark:text-[#e8edf5] mb-2 border-b border-[#acd4f1] dark:border-[#3a5a90] pb-1 font-semibold">The 10th & 90th Percentiles</strong>
               The Top 10% is the dream scenario where everything goes right. The Bottom 10% is the worst case. A good financial plan survives even the bottom 10%.
             </div>
           </div>
         </div>
-
       </div>
     </div>
   </section>
 
-  <!-- Theme Toggle -->
   <button
     (click)="toggleDarkMode()"
     class="fixed bottom-6 right-6 w-12 h-12 bg-[#00355f] dark:bg-[#0d1e35] hover:bg-[#7399c6] dark:hover:bg-[#7399c6] rounded border border-[#7399c6] dark:border-[#7399c6] shadow-lg transition-colors z-50 flex items-center justify-center"
@@ -280,5 +400,4 @@
       <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
     </svg>
   </button>
-
 </div>

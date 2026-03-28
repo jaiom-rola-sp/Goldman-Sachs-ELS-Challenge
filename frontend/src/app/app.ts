@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { ThemeService } from './services/theme.service';
-import { ApiService, MutualFund, MonteCarloResponse } from './api.service';
+import { ApiService, CompareRequest, CompareResponse, MutualFund, MonteCarloResponse } from './api.service';
 
 @Component({
   selector: 'app-root',
@@ -19,13 +19,28 @@ export class App implements OnInit {
 
   funds = signal<MutualFund[]>([]);
   selectedFundId = signal<string>('');
+  selectedCompareFundId = signal<string>('');
+  isCompareMode = signal<boolean>(false);
+  syncInputs = signal<boolean>(true);
   principal = signal<number>(10000);
   annualContribution = signal<number>(6000);
   durationValue = signal<number>(10);
   durationUnit = signal<'years' | 'months' | 'days'>('years');
+  principalB = signal<number>(10000);
+  annualContributionB = signal<number>(6000);
+  durationValueB = signal<number>(10);
+  durationUnitB = signal<'years' | 'months' | 'days'>('years');
   years = computed(() => {
     const v = this.durationValue();
     switch (this.durationUnit()) {
+      case 'months': return v / 12;
+      case 'days': return v / 365;
+      default: return v;
+    }
+  });
+  yearsB = computed(() => {
+    const v = this.durationValueB();
+    switch (this.durationUnitB()) {
       case 'months': return v / 12;
       case 'days': return v / 365;
       default: return v;
@@ -85,6 +100,7 @@ export class App implements OnInit {
 
   loading = signal<boolean>(false);
   result = signal<MonteCarloResponse | null>(null);
+  compareResult = signal<CompareResponse | null>(null);
   totalReturn = signal<number | null>(null);
   annualRate = signal<number | null>(null);
   ruleOf72Rate = signal<number>(8);
@@ -108,7 +124,10 @@ export class App implements OnInit {
     this.api.getFunds().subscribe({
       next: (f) => {
         this.funds.set(f);
-        if (f.length > 0) this.selectedFundId.set(f[0].id);
+        if (f.length > 0) {
+          this.selectedFundId.set(f[0].id);
+          this.selectedCompareFundId.set(f.length > 1 ? f[1].id : f[0].id);
+        }
       },
       error: (e) => console.error(e)
     });
@@ -116,6 +135,20 @@ export class App implements OnInit {
 
   get selectedFund(): MutualFund | undefined {
     return this.funds().find(f => f.id === this.selectedFundId());
+  }
+
+  get selectedFundB(): MutualFund | undefined {
+    return this.funds().find(f => f.id === this.selectedCompareFundId());
+  }
+
+  onCompareModeChange(enabled: boolean) {
+    this.isCompareMode.set(enabled);
+    this.result.set(null);
+    this.compareResult.set(null);
+    this.totalReturn.set(null);
+    this.annualRate.set(null);
+    this.hasChart = false;
+    this.pathTraceCount = 0;
   }
 
   isDarkMode() {
@@ -173,7 +206,7 @@ export class App implements OnInit {
   }
 
   async toggleOverlay(type: 'median' | 'range') {
-    if (!isPlatformBrowser(this.platformId) || !this.chartEl) return;
+    if (!isPlatformBrowser(this.platformId) || !this.chartEl || this.compareResult()) return;
     const Plotly = await import('plotly.js-dist-min');
     if (type === 'median') {
       const newVal = !this.showMedian();
@@ -185,6 +218,14 @@ export class App implements OnInit {
     const newVal = !this.showRange();
     this.showRange.set(newVal);
     Plotly.restyle(this.chartEl, { visible: newVal }, [this.overlayTraceIndices.rangeLower, this.overlayTraceIndices.rangeUpper]);
+  }
+
+  async runCalculation() {
+    if (this.isCompareMode()) {
+      await this.runComparison();
+      return;
+    }
+    await this.runSimulation();
   }
 
   private async getRates(): Promise<Record<string, number>> {
@@ -250,6 +291,8 @@ export class App implements OnInit {
   async runSimulation() {
     if (!this.selectedFundId()) return;
     this.loading.set(true);
+    this.compareResult.set(null);
+    this.hasChart = false;
 
     let principalUSD = this.principal();
     let contributionUSD = this.annualContribution();
@@ -413,5 +456,218 @@ export class App implements OnInit {
         this.loading.set(false);
       }
     });
+  }
+
+  medianBadgeClassA(): string {
+    const summary = this.compareResult()?.comparison_summary;
+    const fundId = this.compareResult()?.fund_a.fund_id;
+    if (!summary?.better_fund_id || !fundId) return 'text-[#00355f] dark:text-[#e8edf5]';
+    return summary.better_fund_id === fundId
+      ? 'text-emerald-600 dark:text-emerald-300'
+      : 'text-red-600 dark:text-red-300';
+  }
+
+  medianBadgeClassB(): string {
+    const summary = this.compareResult()?.comparison_summary;
+    const fundId = this.compareResult()?.fund_b.fund_id;
+    if (!summary?.better_fund_id || !fundId) return 'text-[#00355f] dark:text-[#e8edf5]';
+    return summary.better_fund_id === fundId
+      ? 'text-emerald-600 dark:text-emerald-300'
+      : 'text-red-600 dark:text-red-300';
+  }
+
+  private buildCompareRequest(principalUSD: number, contributionUSD: number): CompareRequest {
+    const baseParams = {
+      principal: principalUSD,
+      contribution: contributionUSD,
+      years: this.years(),
+      simulations: 5000,
+    };
+
+    if (this.syncInputs()) {
+      return {
+        fund_a_id: this.selectedFundId(),
+        fund_b_id: this.selectedCompareFundId(),
+        sync_inputs: true,
+        common_params: baseParams,
+      };
+    }
+
+    return {
+      fund_a_id: this.selectedFundId(),
+      fund_b_id: this.selectedCompareFundId(),
+      sync_inputs: false,
+      common_params: baseParams,
+      fund_a_params: baseParams,
+      fund_b_params: {
+        principal: this.principalB(),
+        contribution: this.annualContributionB(),
+        years: this.yearsB(),
+        simulations: 5000,
+      },
+    };
+  }
+
+  private buildCompareChart(compare: CompareResponse, yearsA: number, yearsB: number) {
+    if (!compare.fund_a.simulation.median_path || !compare.fund_b.simulation.median_path) return;
+
+    const unit = this.durationUnit();
+    const unitMult = unit === 'months' ? 12 : unit === 'days' ? 365 : 1;
+    const unitLabel = unit === 'months' ? 'Month' : unit === 'days' ? 'Day' : 'Year';
+
+    const toX = (len: number, years: number) => {
+      if (len <= 1) return [0];
+      const step = years / (len - 1);
+      return Array.from({ length: len }, (_, i) => Math.round(i * step * unitMult * 100) / 100);
+    };
+
+    const aMedian = compare.fund_a.simulation.median_path;
+    const aP10 = compare.fund_a.simulation.percentile_10_path || [];
+    const aP90 = compare.fund_a.simulation.percentile_90_path || [];
+
+    const bMedian = compare.fund_b.simulation.median_path;
+    const bP10 = compare.fund_b.simulation.percentile_10_path || [];
+    const bP90 = compare.fund_b.simulation.percentile_90_path || [];
+
+    const xA = toX(aMedian.length, yearsA);
+    const xB = toX(bMedian.length, yearsB);
+
+    const allValues = [...aMedian, ...aP10, ...aP90, ...bMedian, ...bP10, ...bP90];
+    const minY = Math.min(...allValues);
+    const maxY = Math.max(...allValues);
+
+    this.pathTraceCount = 0;
+    this.overlayTraceIndices = { rangeLower: -1, rangeUpper: -1, median: -1 };
+    this.showMedian.set(true);
+    this.showRange.set(true);
+
+    this.plotlyTraces = [
+      {
+        x: xA,
+        y: aP10,
+        type: 'scatter' as const,
+        mode: 'lines' as const,
+        line: { color: 'rgba(0,0,0,0)', width: 0 },
+        hoverinfo: 'skip' as const,
+        showlegend: false,
+      },
+      {
+        x: xA,
+        y: aP90,
+        type: 'scatter' as const,
+        mode: 'lines' as const,
+        line: { color: 'rgba(47,111,221,0.35)', width: 1 },
+        fill: 'tonexty' as const,
+        fillcolor: 'rgba(47,111,221,0.12)',
+        name: `${compare.fund_a.ticker} P10-P90`,
+        hovertemplate: `${compare.fund_a.ticker}<br>${unitLabel} %{x}<br>P10-P90: $%{y:,.0f}<extra></extra>`,
+      },
+      {
+        x: xB,
+        y: bP10,
+        type: 'scatter' as const,
+        mode: 'lines' as const,
+        line: { color: 'rgba(0,0,0,0)', width: 0 },
+        hoverinfo: 'skip' as const,
+        showlegend: false,
+      },
+      {
+        x: xB,
+        y: bP90,
+        type: 'scatter' as const,
+        mode: 'lines' as const,
+        line: { color: 'rgba(203,122,34,0.35)', width: 1 },
+        fill: 'tonexty' as const,
+        fillcolor: 'rgba(203,122,34,0.12)',
+        name: `${compare.fund_b.ticker} P10-P90`,
+        hovertemplate: `${compare.fund_b.ticker}<br>${unitLabel} %{x}<br>P10-P90: $%{y:,.0f}<extra></extra>`,
+      },
+      {
+        x: xA,
+        y: aMedian,
+        type: 'scatter' as const,
+        mode: 'lines' as const,
+        line: { color: '#2f6fdd', width: 3 },
+        name: `${compare.fund_a.ticker} Median`,
+        hovertemplate: `${compare.fund_a.ticker}<br>${unitLabel} %{x}<br>Median: $%{y:,.0f}<extra></extra>`,
+      },
+      {
+        x: xB,
+        y: bMedian,
+        type: 'scatter' as const,
+        mode: 'lines' as const,
+        line: { color: '#cb7a22', width: 3 },
+        name: `${compare.fund_b.ticker} Median`,
+        hovertemplate: `${compare.fund_b.ticker}<br>${unitLabel} %{x}<br>Median: $%{y:,.0f}<extra></extra>`,
+      },
+    ];
+
+    const maxDisplay = Math.max(yearsA, yearsB) * unitMult;
+    this.plotlyLayout = {
+      hovermode: 'closest',
+      xaxis: { title: { text: unitLabel }, gridcolor: '#e2e8f0', range: [0, maxDisplay], minallowed: 0, maxallowed: maxDisplay },
+      yaxis: {
+        title: { text: 'Portfolio Value (USD)', standoff: 15 },
+        tickprefix: '$',
+        tickformat: ',.0f',
+        gridcolor: '#e2e8f0',
+        range: [minY, maxY],
+        minallowed: minY,
+        maxallowed: maxY,
+        automargin: true,
+      },
+      paper_bgcolor: 'white',
+      plot_bgcolor: 'white',
+      margin: { t: 10, r: 10, b: 40, l: 70 },
+      showlegend: true,
+      legend: { orientation: 'h', y: 1.12, x: 0 },
+    };
+
+    this.hasChart = true;
+    setTimeout(() => this.renderChart('plotly-inline'), 0);
+  }
+
+  async runComparison() {
+    if (!this.selectedFundId() || !this.selectedCompareFundId()) return;
+    if (this.selectedFundId() === this.selectedCompareFundId()) return;
+
+    this.loading.set(true);
+    this.result.set(null);
+    this.hasChart = false;
+
+    let principalUSD = this.principal();
+    let contributionUSD = this.annualContribution();
+
+    try {
+      if (this.principalCurrency() !== 'USD' || this.contributionCurrency() !== 'USD') {
+        const rates = await this.getRates();
+        principalUSD = this.toUSD(this.principal(), this.principalCurrency(), rates);
+        contributionUSD = this.toUSD(this.annualContribution(), this.contributionCurrency(), rates);
+      }
+
+      const request = this.buildCompareRequest(principalUSD, contributionUSD);
+      if (!this.syncInputs() && request.fund_b_params && (this.principalCurrency() !== 'USD' || this.contributionCurrency() !== 'USD')) {
+        const rates = await this.getRates();
+        request.fund_b_params.principal = this.toUSD(this.principalB(), this.principalCurrency(), rates);
+        request.fund_b_params.contribution = this.toUSD(this.annualContributionB(), this.contributionCurrency(), rates);
+      }
+
+      this.api.compare(request).subscribe({
+        next: (res) => {
+          this.compareResult.set(res);
+          this.loading.set(false);
+          const yearsA = this.years();
+          const yearsB = this.syncInputs() ? this.years() : this.yearsB();
+          this.buildCompareChart(res, yearsA, yearsB);
+        },
+        error: (e) => {
+          console.error(e);
+          this.loading.set(false);
+        }
+      });
+    } catch (e) {
+      console.error('Failed to run compare request', e);
+      this.loading.set(false);
+    }
   }
 }

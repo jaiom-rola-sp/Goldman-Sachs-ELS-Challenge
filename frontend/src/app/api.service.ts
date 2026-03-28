@@ -9,6 +9,7 @@ export interface MutualFund {
   category: string;
   expected_return_rate: number;
   beta: number;
+  expense_ratio: number;
 }
 
 export interface MonteCarloRequest {
@@ -27,6 +28,68 @@ export interface MonteCarloResponse {
   goal_probability?: number;
   paths?: number[][];
   final_values?: number[];
+  percentile_10_path?: number[];
+  median_path?: number[];
+  percentile_90_path?: number[];
+}
+
+export interface CompareCommonParams {
+  principal: number;
+  contribution: number;
+  years: number;
+  simulations?: number;
+  target?: number;
+}
+
+export interface CompareRequest {
+  fund_a_id: string;
+  fund_b_id: string;
+  sync_inputs: boolean;
+  common_params: CompareCommonParams;
+  fund_a_params?: CompareCommonParams;
+  fund_b_params?: CompareCommonParams;
+}
+
+export interface RiskMetrics {
+  std_dev_final_value: number;
+  annual_return_mean: number;
+  annual_return_std: number;
+  sharpe_ratio?: number;
+}
+
+export interface FeeImpact {
+  expense_ratio: number;
+  median_without_fees: number;
+  median_with_fees: number;
+  fee_cost: number;
+}
+
+export interface FundCompareResult {
+  fund_id: string;
+  fund_name: string;
+  ticker: string;
+  expected_return: number;
+  volatility: number;
+  expense_ratio: number;
+  simulation: MonteCarloResponse;
+  risk_metrics: RiskMetrics;
+  fee_impact: FeeImpact;
+}
+
+export interface ComparisonSummary {
+  median_difference: number;
+  median_difference_pct: number;
+  better_fund_id?: string;
+  best_case_spread: number;
+  worst_case_spread: number;
+  sharpe_winner_id?: string;
+  fee_cost_difference: number;
+}
+
+export interface CompareResponse {
+  fund_a: FundCompareResult;
+  fund_b: FundCompareResult;
+  comparison_summary: ComparisonSummary;
 }
 
 @Injectable({
@@ -42,6 +105,10 @@ export class ApiService {
 
   simulate(request: MonteCarloRequest): Observable<MonteCarloResponse> {
     return this.http.post<MonteCarloResponse>(`${this.baseUrl}/simulate`, request);
+  }
+
+  compare(request: CompareRequest): Observable<CompareResponse> {
+    return this.http.post<CompareResponse>(`${this.baseUrl}/simulate/compare`, request);
   }
 
   getExchangeRates(): Observable<{ rates: Record<string, number> }> {

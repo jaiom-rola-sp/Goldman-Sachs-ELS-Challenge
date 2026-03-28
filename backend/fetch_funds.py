@@ -12,6 +12,7 @@ import yfinance as yf
 
 MIN_BETA = 0.2
 MAX_BETA = 3.0
+DEFAULT_EXPENSE_RATIO = 0.009
 
 TICKERS = [
     "VFIAX", # S&P 500 (Beta ~1.0)
@@ -40,6 +41,11 @@ def normalize_beta(raw_beta: float) -> float:
 def fetch_fund(ticker: str, fund_id: str) -> dict:
     info = yf.Ticker(ticker).info
     raw_beta = info.get("beta3Year") or info.get("beta") or 1.0
+    expense_ratio = info.get("annualReportExpenseRatio")
+    if expense_ratio is None:
+        expense_ratio = info.get("netExpenseRatio")
+    if expense_ratio is None:
+        expense_ratio = DEFAULT_EXPENSE_RATIO
     return {
         "id": fund_id,
         "name": info.get("longName", ticker),
@@ -47,6 +53,7 @@ def fetch_fund(ticker: str, fund_id: str) -> dict:
         "category": info.get("category", "Unknown"),
         "expected_return_rate": info.get("threeYearAverageReturn", 0.0),
         "beta": normalize_beta(raw_beta),
+        "expense_ratio": float(expense_ratio),
     }
 
 def main():
@@ -55,10 +62,16 @@ def main():
         print(f"Fetching {ticker}...")
         fund = fetch_fund(ticker, f"fund_{i}")
         funds.append(fund)
-        print(f"  {fund['name']} | beta={fund['beta']} | return={fund['expected_return_rate']}")
+        print(
+            f"  {fund['name']} | beta={fund['beta']} | return={fund['expected_return_rate']} | "
+            f"expense={fund['expense_ratio']}"
+        )
 
     with open("data/funds.csv", "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=["id", "name", "ticker", "category", "expected_return_rate", "beta"])
+        writer = csv.DictWriter(
+            f,
+            fieldnames=["id", "name", "ticker", "category", "expected_return_rate", "beta", "expense_ratio"],
+        )
         writer.writeheader()
         writer.writerows(funds)
 
