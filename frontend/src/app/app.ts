@@ -91,14 +91,18 @@ export class App implements OnInit {
 
   chartExpanded = false;
   hasChart = false;
-  showMedian = signal<boolean>(false);
-  showBest = signal<boolean>(false);
-  showWorst = signal<boolean>(false);
+  showMedian = signal<boolean>(true);
+  showRange = signal<boolean>(true);
   private platformId = inject(PLATFORM_ID);
   private plotlyTraces: any[] = [];
   private plotlyLayout: any = {};
   private pathTraceCount = 0;
   private chartEl: HTMLElement | null = null;
+  private overlayTraceIndices = {
+    rangeLower: -1,
+    rangeUpper: -1,
+    median: -1,
+  };
 
   ngOnInit() {
     this.api.getFunds().subscribe({
@@ -168,15 +172,19 @@ export class App implements OnInit {
     });
   }
 
-  async toggleOverlay(type: 'median' | 'best' | 'worst') {
+  async toggleOverlay(type: 'median' | 'range') {
     if (!isPlatformBrowser(this.platformId) || !this.chartEl) return;
     const Plotly = await import('plotly.js-dist-min');
-    const n = this.pathTraceCount;
-    const idxMap = { median: n, best: n + 1, worst: n + 2 };
-    const sigMap = { median: this.showMedian, best: this.showBest, worst: this.showWorst };
-    const newVal = !sigMap[type]();
-    sigMap[type].set(newVal);
-    Plotly.restyle(this.chartEl, { visible: newVal }, [idxMap[type]]);
+    if (type === 'median') {
+      const newVal = !this.showMedian();
+      this.showMedian.set(newVal);
+      Plotly.restyle(this.chartEl, { visible: newVal }, [this.overlayTraceIndices.median]);
+      return;
+    }
+
+    const newVal = !this.showRange();
+    this.showRange.set(newVal);
+    Plotly.restyle(this.chartEl, { visible: newVal }, [this.overlayTraceIndices.rangeLower, this.overlayTraceIndices.rangeUpper]);
   }
 
   private async getRates(): Promise<Record<string, number>> {
@@ -189,6 +197,54 @@ export class App implements OnInit {
   private toUSD(amount: number, currency: string, rates: Record<string, number>): number {
     if (currency === 'USD') return amount;
     return amount / rates[currency];
+  }
+
+  private annualizedReturnFromCashflows(finalValue: number, principal: number, annualContribution: number, years: number): number {
+    if (years <= 0 || finalValue <= 0) return 0;
+
+    const wholeYears = Math.floor(years);
+    const frac = years - wholeYears;
+    const tolerance = 1e-7;
+    let lo = -0.99;
+    let hi = 2.0;
+
+    const fvAtRate = (rate: number): number => {
+      let fv = principal * Math.pow(1 + rate, years);
+      for (let k = 1; k <= wholeYears; k++) {
+        fv += annualContribution * Math.pow(1 + rate, years - k);
+      }
+      if (frac > 0) {
+        // Match backend behavior: prorated contribution added at end of fractional period.
+        fv += annualContribution * frac;
+      }
+      return fv;
+    };
+
+    let fLo = fvAtRate(lo) - finalValue;
+    let fHi = fvAtRate(hi) - finalValue;
+    if (fLo === 0) return lo;
+    if (fHi === 0) return hi;
+
+    // If final value is outside bracket, return a direct CAGR on total invested as fallback.
+    if (fLo * fHi > 0) {
+      const totalInvested = principal + annualContribution * years;
+      return Math.pow(finalValue / Math.max(totalInvested, 1e-9), 1 / years) - 1;
+    }
+
+    for (let i = 0; i < 80; i++) {
+      const mid = (lo + hi) / 2;
+      const fMid = fvAtRate(mid) - finalValue;
+      if (Math.abs(fMid) < tolerance) return mid;
+      if (fLo * fMid <= 0) {
+        hi = mid;
+        fHi = fMid;
+      } else {
+        lo = mid;
+        fLo = fMid;
+      }
+    }
+
+    return (lo + hi) / 2;
   }
 
   async runSimulation() {
@@ -220,12 +276,14 @@ export class App implements OnInit {
       next: (res) => {
         this.result.set(res);
 
-        // Calculate dynamic total return and annualized return (CAGR) based on median outcome
+        // Compute performance metrics against total invested (principal + contributions).
         const prin = this.principal();
-        const totalInvested = prin + (this.annualContribution() * this.years());
+        const yearlyContribution = this.annualContribution();
+        const years = this.years();
+        const totalInvested = prin + (yearlyContribution * years);
 
-        this.totalReturn.set((res.median_value - prin) / prin);
-        this.annualRate.set(Math.pow(res.median_value / prin, 1 / this.years()) - 1);
+        this.totalReturn.set((res.median_value - totalInvested) / totalInvested);
+        this.annualRate.set(this.annualizedReturnFromCashflows(res.median_value, prin, yearlyContribution, years));
 
         this.loading.set(false);
 
@@ -267,38 +325,73 @@ export class App implements OnInit {
 
           this.pathTraceCount = pathTraces.length;
 
-          const gssBrown = '#8B6F47';
-          const aggAtPercentile = (p: number) => fineX.map(x => {
-            const vals = paths.map(path => interpolate(path, x)).sort((a, b) => a - b);
-            return vals[Math.floor((vals.length - 1) * p / 100)];
+          const quantile = (sortedVals: number[], percentile: number): number => {
+            const rank = (percentile / 100) * (sortedVals.length - 1);
+            const lo = Math.floor(rank);
+            const hi = Math.ceil(rank);
+            if (lo === hi) return sortedVals[lo];
+            const w = rank - lo;
+            return sortedVals[lo] * (1 - w) + sortedVals[hi] * w;
+          };
+
+          const percentileSeries = fineX.map((x) => {
+            const sortedVals = paths.map(path => interpolate(path, x)).sort((a, b) => a - b);
+            return {
+              p10: quantile(sortedVals, 10),
+              p50: quantile(sortedVals, 50),
+              p90: quantile(sortedVals, 90),
+            };
           });
 
-          const medianTrace = {
-            x: displayX, y: aggAtPercentile(50), customdata: floorDisplay,
-            type: 'scatter' as const, mode: 'lines' as const,
-            line: { color: gssBrown, width: 2, dash: 'solid' },
-            hovertemplate: `${unitLabel} %{customdata}<br>Median: $%{y:,.0f}<extra></extra>`,
-            showlegend: false, visible: false,
-          };
-          const bestTrace = {
-            x: displayX, y: aggAtPercentile(90), customdata: floorDisplay,
-            type: 'scatter' as const, mode: 'lines' as const,
-            line: { color: gssBrown, width: 2, dash: 'dash' },
-            hovertemplate: `${unitLabel} %{customdata}<br>Best (P90): $%{y:,.0f}<extra></extra>`,
-            showlegend: false, visible: false,
-          };
-          const worstTrace = {
-            x: displayX, y: aggAtPercentile(10), customdata: floorDisplay,
-            type: 'scatter' as const, mode: 'lines' as const,
-            line: { color: gssBrown, width: 2, dash: 'dot' },
-            hovertemplate: `${unitLabel} %{customdata}<br>Worst (P10): $%{y:,.0f}<extra></extra>`,
-            showlegend: false, visible: false,
+          const p10Series = percentileSeries.map((point) => point.p10);
+          const p50Series = percentileSeries.map((point) => point.p50);
+          const p90Series = percentileSeries.map((point) => point.p90);
+
+          const gssBrown = '#8B6F47';
+          const bandColor = 'rgba(139,111,71,0.18)';
+
+          const rangeLowerTrace = {
+            x: displayX,
+            y: p10Series,
+            type: 'scatter' as const,
+            mode: 'lines' as const,
+            line: { color: 'rgba(0,0,0,0)', width: 0 },
+            hoverinfo: 'skip' as const,
+            showlegend: false,
+            visible: this.showRange(),
           };
 
-          this.plotlyTraces = [...pathTraces, medianTrace, bestTrace, worstTrace];
-          this.showMedian.set(false);
-          this.showBest.set(false);
-          this.showWorst.set(false);
+          const rangeUpperTrace = {
+            x: displayX,
+            y: p90Series,
+            customdata: displayX.map((_, i) => [floorDisplay[i], p10Series[i]]),
+            type: 'scatter' as const,
+            mode: 'lines' as const,
+            line: { color: 'rgba(139,111,71,0.35)', width: 1 },
+            fill: 'tonexty' as const,
+            fillcolor: bandColor,
+            hovertemplate: `${unitLabel} %{customdata[0]}<br>P10: $%{customdata[1]:,.0f}<br>P90: $%{y:,.0f}<extra></extra>`,
+            showlegend: false,
+            visible: this.showRange(),
+          };
+
+          const medianTrace = {
+            x: displayX, y: p50Series, customdata: floorDisplay,
+            type: 'scatter' as const, mode: 'lines' as const,
+            line: { color: gssBrown, width: 3, dash: 'solid' },
+            hovertemplate: `${unitLabel} %{customdata}<br>Median: $%{y:,.0f}<extra></extra>`,
+            showlegend: false,
+            visible: this.showMedian(),
+          };
+
+          this.plotlyTraces = [...pathTraces, rangeLowerTrace, rangeUpperTrace, medianTrace];
+          this.showMedian.set(true);
+          this.showRange.set(true);
+          this.overlayTraceIndices = {
+            rangeLower: this.pathTraceCount,
+            rangeUpper: this.pathTraceCount + 1,
+            median: this.pathTraceCount + 2,
+          };
 
           const maxDisplay = maxYear * unitMult;
           this.plotlyLayout = {

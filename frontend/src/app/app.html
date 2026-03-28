@@ -23,7 +23,7 @@
         <select [ngModel]="selectedFundId()" (ngModelChange)="selectedFundId.set($event)"
           class="w-full border border-[#7399c6] dark:border-[#3a5a90] p-2 text-base outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-[#e8edf5]">
           @for (fund of funds(); track fund.id) {
-            <option [value]="fund.id">{{fund.name}} ({{fund.ticker}})</option>
+            <option [value]="fund.id">{{fund.name}} ({{fund.ticker}} | Beta {{fund.beta | number:'1.2-2'}})</option>
           }
         </select>
       </div>
@@ -184,8 +184,8 @@
         <div id="plotly-inline"></div>
       </div>
       <!-- Overlay Controls -->
-      <div class="flex flex-col gap-3 justify-center pl-4 border-l border-[#acd4f1] dark:border-[#3a5a90] min-w-[140px]">
-        <p class="text-xs font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1] mb-1">Show Lines</p>
+      <div class="flex flex-col gap-3 justify-center pl-4 border-l border-[#acd4f1] dark:border-[#3a5a90] min-w-35">
+        <p class="text-xs font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1] mb-1">Show Overlays</p>
         <label class="flex items-center gap-2 cursor-pointer select-none">
           <input type="checkbox" [checked]="showMedian()" (change)="toggleOverlay('median')" class="accent-[#8B6F47] w-4 h-4" />
           <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-[#e8edf5]">
@@ -193,15 +193,9 @@
           </span>
         </label>
         <label class="flex items-center gap-2 cursor-pointer select-none">
-          <input type="checkbox" [checked]="showBest()" (change)="toggleOverlay('best')" class="accent-[#8B6F47] w-4 h-4" />
+          <input type="checkbox" [checked]="showRange()" (change)="toggleOverlay('range')" class="accent-[#8B6F47] w-4 h-4" />
           <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-[#e8edf5]">
-            <span class="inline-block w-6 border-t-2 border-dashed border-[#8B6F47]"></span>Best (P90)
-          </span>
-        </label>
-        <label class="flex items-center gap-2 cursor-pointer select-none">
-          <input type="checkbox" [checked]="showWorst()" (change)="toggleOverlay('worst')" class="accent-[#8B6F47] w-4 h-4" />
-          <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-[#e8edf5]">
-            <span class="inline-block w-6 border-t-2 border-dotted border-[#8B6F47]"></span>Worst (P10)
+            <span class="inline-block w-6 h-2 bg-[#8B6F47]/25 border border-[#8B6F47]/40"></span>P10-P90 Range
           </span>
         </label>
       </div>
