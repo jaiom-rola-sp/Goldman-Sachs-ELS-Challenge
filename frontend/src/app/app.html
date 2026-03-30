@@ -335,6 +335,12 @@
             <span class="inline-block w-6 h-2 bg-[#8B6F47]/25 border border-[#8B6F47]/40"></span>P10-P90 Range
           </span>
         </label>
+        <label class="flex items-center gap-2 cursor-pointer select-none">
+          <input type="checkbox" [checked]="showBestWorst()" (change)="toggleOverlay('bestWorst')" class="accent-[#8B6F47] w-4 h-4" />
+          <span class="flex items-center gap-1.5 text-sm text-[#231f20] dark:text-[#e8edf5]">
+            <span class="inline-block w-6 border-t-2 border-dashed border-[#8B6F47]"></span>Best / Worst
+          </span>
+        </label>
       </div>
     </div>
   }
