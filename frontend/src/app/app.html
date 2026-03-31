@@ -7,20 +7,28 @@
 
   <div class="h-1 bg-[#7399c6]"></div>
 
-  <main class="mt-12 px-16 flex flex-col md:flex-row gap-16 items-start">
-    <div class="w-full md:w-1/2 flex flex-col gap-5">
-      <div class="flex gap-2">
-        <button
-          (click)="onCompareModeChange(false)"
-          [class]="isCompareMode() ? 'px-4 py-2 text-xs font-semibold tracking-wider uppercase border border-[#7399c6] text-[#00355f] dark:text-[#acd4f1]' : 'px-4 py-2 text-xs font-semibold tracking-wider uppercase bg-[#00355f] text-white border border-[#00355f]'">
-          Single Fund
-        </button>
-        <button
-          (click)="onCompareModeChange(true)"
-          [class]="isCompareMode() ? 'px-4 py-2 text-xs font-semibold tracking-wider uppercase bg-[#00355f] text-white border border-[#00355f]' : 'px-4 py-2 text-xs font-semibold tracking-wider uppercase border border-[#7399c6] text-[#00355f] dark:text-[#acd4f1]'">
-          Compare
-        </button>
-      </div>
+  <main class="mt-12 px-16">
+    <div class="flex gap-2 mb-8">
+      <button
+        (click)="onCompareModeChange(false)"
+        [class]="!isAIMode() && !isCompareMode() ? 'px-4 py-2 text-xs font-semibold tracking-wider uppercase bg-[#00355f] text-white border border-[#00355f]' : 'px-4 py-2 text-xs font-semibold tracking-wider uppercase border border-[#7399c6] text-[#00355f] dark:text-[#acd4f1]'">
+        Single Fund
+      </button>
+      <button
+        (click)="onCompareModeChange(true)"
+        [class]="!isAIMode() && isCompareMode() ? 'px-4 py-2 text-xs font-semibold tracking-wider uppercase bg-[#00355f] text-white border border-[#00355f]' : 'px-4 py-2 text-xs font-semibold tracking-wider uppercase border border-[#7399c6] text-[#00355f] dark:text-[#acd4f1]'">
+        Compare
+      </button>
+      <button
+        (click)="onAIModeChange()"
+        [class]="isAIMode() ? 'px-4 py-2 text-xs font-semibold tracking-wider uppercase bg-[#00355f] text-white border border-[#00355f]' : 'px-4 py-2 text-xs font-semibold tracking-wider uppercase border border-[#7399c6] text-[#00355f] dark:text-[#acd4f1]'">
+        AI Optimizer
+      </button>
+    </div>
+
+    @if (!isAIMode()) {
+      <div class="flex flex-col md:flex-row gap-16 items-start">
+        <div class="w-full md:w-1/2 flex flex-col gap-5">
 
       <div>
         <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-1">Fund A</label>
@@ -309,10 +317,237 @@
           }
         </div>
       }
-    </div>
+      </div>
+      </div>
+    }
+
+    @if (isAIMode()) {
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-10">
+
+        <!-- AI Inputs -->
+        <div class="flex flex-col gap-5">
+
+          <div>
+            <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-2">
+              Select Funds
+              <span class="normal-case font-normal text-xs ml-1">({{ aiSelectedFundIds().length }} selected)</span>
+            </label>
+
+            <div class="relative">
+              <!-- Trigger -->
+              <button type="button"
+                (click)="aiDropdownOpen.set(!aiDropdownOpen())"
+                class="w-full flex items-center justify-between rounded border border-[#7399c6] dark:border-[#7399c6] p-2 text-sm bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-white focus:outline-none focus:border-[#00355f] dark:focus:border-[#7399c6]">
+                <span class="text-[#58575a] dark:text-[#acd4f1]">
+                  @if (aiSelectedFundIds().length === 0) { Choose funds to analyze... }
+                  @else { {{ aiSelectedFundIds().length }} fund{{ aiSelectedFundIds().length > 1 ? 's' : '' }} selected }
+                </span>
+                <svg class="w-4 h-4 text-[#7399c6] shrink-0 transition-transform" [class.rotate-180]="aiDropdownOpen()" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                </svg>
+              </button>
+
+              @if (aiDropdownOpen()) {
+                <!-- Click-outside backdrop -->
+                <div class="fixed inset-0 z-10" (click)="aiDropdownOpen.set(false)"></div>
+
+                <!-- Dropdown panel -->
+                <div class="absolute z-20 top-full left-0 right-0 mt-1 bg-white dark:bg-[#0d1e35] border border-[#7399c6] dark:border-[#3a5a90] shadow-lg max-h-64 overflow-y-auto">
+                  @for (fund of funds(); track fund.id) {
+                    <label class="flex items-center gap-2 cursor-pointer px-3 py-2 hover:bg-[#f7fbff] dark:hover:bg-[#102844]"
+                      (click)="$event.stopPropagation()">
+                      <input type="checkbox" [checked]="isAIFundSelected(fund.id)" (change)="toggleAIFund(fund.id)"
+                        class="accent-[#00355f] w-4 h-4 shrink-0" />
+                      <span class="font-mono font-semibold text-[#00355f] dark:text-[#acd4f1] w-14 shrink-0 text-sm">{{ fund.ticker }}</span>
+                      <span class="truncate text-sm text-[#58575a] dark:text-[#7399c6]">{{ fund.name }}</span>
+                    </label>
+                  }
+                </div>
+              }
+            </div>
+
+            <!-- Selected chips -->
+            @if (aiSelectedFundIds().length) {
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                @for (id of aiSelectedFundIds(); track id) {
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-[#f7fbff] dark:bg-[#102844] border border-[#7399c6] dark:border-[#3a5a90] text-xs font-mono font-semibold text-[#00355f] dark:text-[#acd4f1]">
+                    {{ getAIFundTicker(id) }}
+                    <button (click)="toggleAIFund(id)" class="text-[#58575a] hover:text-red-500 dark:text-[#acd4f1] dark:hover:text-red-400 leading-none ml-0.5">&times;</button>
+                  </span>
+                }
+              </div>
+            }
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-1">
+              Risk Tolerance: <span class="text-[#00355f] dark:text-white normal-case">{{ aiRisk() }}/10</span>
+            </label>
+            <input type="range" min="1" max="10" [ngModel]="aiRisk()" (ngModelChange)="aiRisk.set(+$event)" class="w-full accent-[#00355f]" />
+            <div class="flex justify-between text-xs text-[#58575a] dark:text-[#acd4f1] mt-1">
+              <span>Conservative</span><span>Aggressive</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-1">Time Horizon</label>
+            <select [ngModel]="aiHorizon()" (ngModelChange)="aiHorizon.set(+$event)"
+              class="w-full rounded border border-[#7399c6] dark:border-[#7399c6] p-2 text-base outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-white">
+              <option [value]="1">1 Year</option>
+              <option [value]="3">3 Years</option>
+              <option [value]="5">5 Years</option>
+              <option [value]="10">10 Years</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold tracking-wide text-[#58575a] dark:text-[#acd4f1] uppercase mb-1">Investment Amount ($)</label>
+            <input type="number" [ngModel]="aiAmount()" (ngModelChange)="aiAmount.set(+$event)"
+              class="w-full rounded border border-[#7399c6] dark:border-[#7399c6] p-2 text-base outline-none focus:border-[#00355f] dark:focus:border-[#7399c6] bg-white dark:bg-[#0d1e35] text-[#231f20] dark:text-white" />
+          </div>
+
+          <button (click)="runAIOptimizer()" [disabled]="aiLoading() || aiSelectedFundIds().length === 0"
+            class="mt-2 bg-[#00355f] dark:bg-[#7399c6] text-white px-8 py-2.5 text-sm font-semibold tracking-widest uppercase hover:bg-[#7399c6] dark:hover:bg-[#acd4f1] disabled:opacity-40 transition-colors">
+            {{ aiLoading() ? 'Analyzing Markets...' : (aiResult() ? 'Regenerate' : 'Optimize Portfolio') }}
+          </button>
+
+          <p class="text-xs text-[#58575a] dark:text-[#acd4f1]">
+            Uses real CAPM data (beta via Newton Analytics) processed on the server then sent to Gemini.
+          </p>
+
+          @if (aiError()) {
+            <div class="p-3 border border-red-400 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-300 text-sm">{{ aiError() }}</div>
+          }
+        </div>
+
+        <!-- AI Results -->
+        <div class="md:col-span-2">
+          @if (aiLoading()) {
+            <div class="flex flex-col items-center justify-center h-80 gap-4">
+              <div class="text-5xl animate-pulse">📊</div>
+              <p class="text-[#58575a] dark:text-[#acd4f1] text-sm font-semibold tracking-widest uppercase">Analyzing markets...</p>
+            </div>
+          }
+
+          @if (!aiResult() && !aiLoading()) {
+            <div class="flex flex-col items-center justify-center h-80 gap-3 border border-dashed border-[#acd4f1] dark:border-[#3a5a90] text-center p-8">
+              <p class="text-4xl">🤖</p>
+              <p class="text-[#58575a] dark:text-[#acd4f1] font-semibold text-sm tracking-wide uppercase">AI Portfolio Analysis</p>
+              <p class="text-[#58575a] dark:text-[#acd4f1] text-sm">Configure your parameters and click Optimize Portfolio to get an AI-powered allocation using Gemini.</p>
+            </div>
+          }
+
+          @if (aiResult() && !aiLoading()) {
+            <!-- Personality Card -->
+            <div class="border border-[#7399c6] dark:border-[#3a5a90] bg-[#f7fbff] dark:bg-[#0d1e35] p-5 mb-5 flex items-start gap-4">
+              <span class="text-4xl leading-none">{{ aiResult()!.personality_icon }}</span>
+              <div>
+                <p class="text-xs font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1] mb-0.5">Portfolio Personality</p>
+                <p class="text-xl font-semibold text-[#00355f] dark:text-white">{{ aiResult()!.portfolio_personality }}</p>
+                <p class="text-sm text-[#58575a] dark:text-[#acd4f1] mt-1">{{ aiResult()!.summary }}</p>
+              </div>
+            </div>
+
+            <!-- Donut + Returns -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-5">
+              <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-4 bg-white dark:bg-[#0d1e35] flex flex-col items-center">
+                <p class="text-xs font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1] mb-3">Allocation</p>
+                <canvas id="ai-donut-chart" width="200" height="200"></canvas>
+              </div>
+
+              <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-4 bg-white dark:bg-[#0d1e35] flex flex-col gap-4">
+                <p class="text-xs font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1]">Expected Returns</p>
+                <div>
+                  <div class="flex justify-between text-xs text-[#58575a] dark:text-[#acd4f1] mb-1">
+                    <span>Annual Return Range</span>
+                    <span class="font-mono font-semibold text-[#00355f] dark:text-white">{{ aiResult()!.expected_return_low }}% – {{ aiResult()!.expected_return_high }}%</span>
+                  </div>
+                  <div class="w-full bg-[#e2e8f0] dark:bg-[#1e3a5e] h-3 rounded-full overflow-hidden">
+                    <div class="h-full bg-gradient-to-r from-[#7399c6] to-[#00355f] rounded-full"
+                      [style.width.%]="Math.min(aiResult()!.expected_return_high * 4, 100)"></div>
+                  </div>
+                </div>
+                <div class="border-t border-[#acd4f1] dark:border-[#3a5a90] pt-3">
+                  <p class="text-xs text-[#58575a] dark:text-[#acd4f1] mb-2">Projected Final Value ({{ aiHorizon() }} yr)</p>
+                  <div class="flex gap-6">
+                    <div>
+                      <p class="text-xs uppercase text-[#58575a] dark:text-[#acd4f1]">Conservative</p>
+                      <p class="font-mono font-semibold text-[#00355f] dark:text-white">{{ aiResult()!.expected_final_value_low | currency:'USD':'symbol':'1.0-0' }}</p>
+                    </div>
+                    <div>
+                      <p class="text-xs uppercase text-[#58575a] dark:text-[#acd4f1]">Optimistic</p>
+                      <p class="font-mono font-semibold text-[#00355f] dark:text-white">{{ aiResult()!.expected_final_value_high | currency:'USD':'symbol':'1.0-0' }}</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="mt-auto p-3 bg-amber-50 dark:bg-[#2a1f00] border border-amber-200 dark:border-amber-700 text-xs text-amber-800 dark:text-amber-300">
+                  ⚠️ {{ aiResult()!.risk_warning }}
+                </div>
+              </div>
+            </div>
+
+            <!-- Allocations Table -->
+            <div class="border border-[#acd4f1] dark:border-[#3a5a90] mb-5">
+              <div class="bg-[#f7fbff] dark:bg-[#102844] px-4 py-2 border-b border-[#acd4f1] dark:border-[#3a5a90]">
+                <p class="text-xs font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1]">Portfolio Allocations</p>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead class="bg-[#f7fbff] dark:bg-[#0d1e35]">
+                    <tr>
+                      <th class="text-left p-3 text-xs uppercase tracking-wide text-[#58575a] dark:text-[#acd4f1] border-b border-[#acd4f1] dark:border-[#3a5a90]">Ticker</th>
+                      <th class="text-right p-3 text-xs uppercase tracking-wide text-[#58575a] dark:text-[#acd4f1] border-b border-[#acd4f1] dark:border-[#3a5a90]">Weight</th>
+                      <th class="text-right p-3 text-xs uppercase tracking-wide text-[#58575a] dark:text-[#acd4f1] border-b border-[#acd4f1] dark:border-[#3a5a90]">Amount</th>
+                      <th class="text-center p-3 text-xs uppercase tracking-wide text-[#58575a] dark:text-[#acd4f1] border-b border-[#acd4f1] dark:border-[#3a5a90]">Risk</th>
+                      <th class="text-left p-3 text-xs uppercase tracking-wide text-[#58575a] dark:text-[#acd4f1] border-b border-[#acd4f1] dark:border-[#3a5a90]">Rationale</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (alloc of aiResult()!.allocations; track alloc.ticker; let i = $index) {
+                      <tr class="border-b border-[#acd4f1] dark:border-[#3a5a90] last:border-0">
+                        <td class="p-3">
+                          <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-sm inline-block shrink-0" [style.background]="aiDonutColors[i % aiDonutColors.length]"></span>
+                            <span class="font-mono font-semibold text-[#00355f] dark:text-white">{{ alloc.ticker }}</span>
+                          </div>
+                        </td>
+                        <td class="p-3 text-right font-mono font-semibold text-[#00355f] dark:text-white">{{ alloc.weight_percent }}%</td>
+                        <td class="p-3 text-right font-mono text-[#231f20] dark:text-[#e8edf5]">{{ alloc.dollar_amount | currency:'USD':'symbol':'1.0-0' }}</td>
+                        <td class="p-3 text-center">
+                          <span class="px-2 py-0.5 text-xs font-semibold"
+                            [class]="alloc.risk_level === 'Low' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : alloc.risk_level === 'High' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'">
+                            {{ alloc.risk_level }}
+                          </span>
+                        </td>
+                        <td class="p-3 text-sm text-[#58575a] dark:text-[#acd4f1]">{{ alloc.rationale }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Alternatives -->
+            @if (aiResult()!.alternatives.length) {
+              <div class="border border-[#acd4f1] dark:border-[#3a5a90] p-4 bg-white dark:bg-[#0d1e35]">
+                <p class="text-xs font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1] mb-3">Alternative Tickers to Consider</p>
+                <div class="flex flex-wrap gap-3">
+                  @for (alt of aiResult()!.alternatives; track alt.ticker) {
+                    <div class="flex-1 min-w-40 border border-[#7399c6] dark:border-[#3a5a90] p-3">
+                      <p class="font-mono font-semibold text-[#00355f] dark:text-white text-sm mb-1">{{ alt.ticker }}</p>
+                      <p class="text-xs text-[#58575a] dark:text-[#acd4f1]">{{ alt.reason }}</p>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          }
+        </div>
+      </div>
+    }
   </main>
 
-  @if (hasChart) {
+  @if (hasChart && !isAIMode()) {
     <div class="mt-8 mx-16 rounded border border-[#acd4f1] dark:border-[#7399c6] p-4 bg-white dark:bg-[#0d1e35] flex gap-4">
       <div class="flex-1 min-w-0">
         <p class="text-sm font-semibold tracking-wide uppercase text-[#58575a] dark:text-[#acd4f1] mb-2">
@@ -345,6 +580,7 @@
     </div>
   }
 
+  @if (!isAIMode()) {
   <section class="mt-16 px-16 pb-24">
     <div class="w-full border-t border-[#acd4f1] dark:border-[#7399c6] pt-8">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -403,6 +639,7 @@
       </div>
     </div>
   </section>
+  }
 
   <button
     (click)="toggleDarkMode()"

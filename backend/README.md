@@ -172,6 +172,9 @@ Adjusts the expected return based on the fund's market sensitivity (beta).
 | `GET` | `/funds` | Returns all funds. Optional `?category=` filter. |
 | `GET` | `/funds/{fund_id}` | Returns a single fund by ID. |
 | `GET` | `/calculate` | Calculates future investment value. |
+| `POST` | `/api/ai/portfolio` | Generates an AI portfolio recommendation from selected fund tickers and user preferences. |
+| `GET` | `/currencies` | Returns supported currency codes for the converter. |
+| `POST` | `/convert` | Converts an amount between two supported currencies. |
 
 ### `GET /funds`
 - Returns full `FUNDS` list by default
@@ -186,3 +189,102 @@ Adjusts the expected return based on the fund's market sensitivity (beta).
 Required query params: `fund_id`, `principal` (> 0), `years` (1–50)
 
 Computes and returns a `FutureValueResponse` using CAPM + continuous compounding.
+
+### `POST /api/ai/portfolio`
+
+The AI optimizer combines deterministic finance data with an LLM-generated recommendation.
+
+**Request body**
+
+```json
+{
+  "tickers": ["VFIAX", "FCNTX", "VWAHX"],
+  "riskTolerance": 6,
+  "years": 5,
+  "initialInvestment": 10000
+}
+```
+
+**Required backend config**
+
+- `GEMINI_API_KEY` or `GOOGLE_API_KEY` in `backend/.env`
+- Optional: `GEMINI_MODEL` in `backend/.env`
+- Current default model in code: `gemini-2.5-flash-lite`
+
+**Execution flow**
+
+1. Validate the request.
+2. Resolve a Gemini API key from the request override or the backend environment.
+3. For each ticker, attempt to fetch a fresh beta from Newton Analytics:
+   `https://api.newtonanalytics.com/stock-beta/?ticker=...&index=%5EGSPC&interval=1mo&observations=12`
+4. If the beta lookup fails, fall back to the corresponding `beta` already stored in `FUNDS`.
+5. If no beta can be found at all, fall back to `1.0`.
+6. Clamp beta into the backend safety range (`MIN_BETA` to `MAX_BETA`).
+7. Compute a CAPM-style expected return for each fund:
+
+```text
+capm_return = RISK_FREE_RATE + beta × (MARKET_RETURN - RISK_FREE_RATE)
+```
+
+8. Build a structured prompt containing:
+   - Each ticker
+   - The resolved beta
+   - The CAPM expected annual return
+   - User risk tolerance
+   - Time horizon
+   - Initial investment
+   - Current backend risk-free rate
+9. Send that prompt to Gemini with `POST /v1beta/models/{GEMINI_MODEL}:generateContent`.
+10. Require Gemini to answer in a strict JSON shape.
+11. Strip surrounding markdown code fences if Gemini adds them anyway.
+12. Parse the returned JSON and forward it to the frontend.
+
+**Why the route does both finance logic and AI**
+
+- The finance portion is deterministic and grounded in backend data and external beta lookups.
+- The AI portion turns that data into a portfolio narrative and allocation suggestion.
+- This split keeps the frontend thin: the browser only sends user selections, while the server owns the prompt construction and API key.
+
+**Response shape**
+
+```json
+{
+  "portfolio_personality": "The Steady Grower",
+  "personality_icon": "📈",
+  "summary": "Balanced allocation with moderate growth exposure.",
+  "allocations": [
+    {
+      "ticker": "VFIAX",
+      "weight_percent": 40,
+      "dollar_amount": 4000,
+      "rationale": "Core large-cap exposure.",
+      "risk_level": "Medium"
+    }
+  ],
+  "expected_return_low": 6.5,
+  "expected_return_high": 10.2,
+  "expected_final_value_low": 13400,
+  "expected_final_value_high": 18000,
+  "alternatives": [
+    {
+      "ticker": "FCNTX",
+      "reason": "Higher active-growth tilt."
+    }
+  ],
+  "risk_warning": "Projected returns are estimates, not guarantees."
+}
+```
+
+**Failure modes**
+
+- `400` if `tickers` is empty
+- `500` if no Gemini API key is available on the backend
+- `502` if the Gemini API rejects the request or the response cannot be parsed as JSON
+
+### `GET /currencies`
+
+Returns the hardcoded list of supported currency codes.
+
+### `POST /convert`
+
+Converts between supported currencies using the backend's in-memory exchange-rate table.

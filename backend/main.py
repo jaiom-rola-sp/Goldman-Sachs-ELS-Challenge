@@ -1,10 +1,26 @@
 # main.py
 
 import csv
+import json
 import math
 import os
 import random
-from typing import List, Optional
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+# Load .env file manually (no python-dotenv dependency needed)
+_env_path = Path(__file__).parent / ".env"
+if _env_path.exists():
+    for _line in _env_path.read_text().splitlines():
+        _line = _line.strip()
+        if _line and not _line.startswith("#") and "=" in _line:
+            _k, _v = _line.split("=", 1)
+            _value = _v.strip()
+            if len(_value) >= 2 and _value[0] == _value[-1] and _value[0] in {"'", '"'}:
+                _value = _value[1:-1]
+            os.environ[_k.strip()] = _value
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query
@@ -29,6 +45,9 @@ app.add_middleware(
 # -----------------------
 DATA_PATH = os.path.join(os.path.dirname(__file__), "data", "funds.csv")
 RISK_FREE_RATE = 0.0425  # 10-year US Treasury yield
+MARKET_RETURN = 0.10    # Long-run equity market return assumption
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY", "")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash-lite")
 DEFAULT_EXPECTED_RETURN = 0.08  # Reasonable long-run equity baseline when data is missing
 MIN_EXPECTED_RETURN = 0.01
 MAX_EXPECTED_RETURN = 0.25
@@ -155,6 +174,14 @@ class CompareResponse(BaseModel):
     fund_a: FundCompareResult
     fund_b: FundCompareResult
     comparison_summary: ComparisonSummary
+
+
+class AIPortfolioRequest(BaseModel):
+    tickers: List[str]
+    riskTolerance: int
+    years: int
+    initialInvestment: float
+    geminiApiKey: Optional[str] = None
 
 
 class CurrencyConvertRequest(BaseModel):
@@ -538,3 +565,125 @@ def convert_currency(req: CurrencyConvertRequest):
         converted_amount=round(converted, 4),
         rate=round(rate, 6),
     )
+
+
+# -----------------------
+# AI Portfolio Optimizer
+# -----------------------
+@app.post("/api/ai/portfolio")
+def ai_portfolio(request: AIPortfolioRequest) -> Dict[str, Any]:
+    api_key = request.geminiApiKey or GEMINI_API_KEY
+    if not api_key:
+        raise HTTPException(status_code=500, detail="No Gemini API key provided. Enter one in the AI Optimizer tab or set GEMINI_API_KEY in backend/.env.")
+    if not request.tickers:
+        raise HTTPException(status_code=400, detail="At least one ticker is required.")
+
+    # Fetch beta for each ticker (Newton Analytics → stored data → default)
+    fund_data: List[Dict[str, Any]] = []
+    for ticker in request.tickers:
+        beta: Optional[float] = None
+
+        try:
+            url = (
+                f"https://api.newtonanalytics.com/stock-beta/"
+                f"?ticker={ticker}&index=%5EGSPC&interval=1mo&observations=12"
+            )
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode())
+                beta_val = data.get("data")
+                if beta_val is not None:
+                    beta = float(beta_val)
+        except Exception:
+            pass
+
+        if beta is None:
+            for fund in FUNDS:
+                if fund.ticker == ticker:
+                    beta = fund.beta
+                    break
+
+        if beta is None:
+            beta = 1.0
+
+        beta = max(MIN_BETA, min(MAX_BETA, beta))
+        capm_return = RISK_FREE_RATE + beta * (MARKET_RETURN - RISK_FREE_RATE)
+        fund_data.append({
+            "ticker": ticker,
+            "beta": round(beta, 3),
+            "capm_return": capm_return,
+        })
+
+    # Build Gemini prompt with real CAPM data
+    fund_lines = "\n".join(
+        f"- {fd['ticker']}: beta={fd['beta']}, CAPM expected annual return={fd['capm_return'] * 100:.1f}%"
+        for fd in fund_data
+    )
+
+    prompt = (
+        "You are a mutual fund portfolio advisor. Based on the following real financial data, "
+        "recommend an optimal portfolio allocation.\n\n"
+        f"Funds analyzed:\n{fund_lines}\n\n"
+        "User parameters:\n"
+        f"- Risk Tolerance: {request.riskTolerance}/10 (1=very conservative, 10=very aggressive)\n"
+        f"- Time Horizon: {request.years} years\n"
+        f"- Initial Investment: ${request.initialInvestment:,.0f}\n"
+        f"- Risk-Free Rate: {RISK_FREE_RATE * 100:.2f}%\n\n"
+        'Respond ONLY in this exact JSON format (no markdown, no extra text):\n'
+        '{\n'
+        '  "portfolio_personality": "short creative label e.g. The Steady Grower",\n'
+        '  "personality_icon": "one emoji",\n'
+        '  "summary": "2-3 sentence plain-English summary of the strategy",\n'
+        '  "allocations": [\n'
+        '    {\n'
+        '      "ticker": "VFIAX",\n'
+        '      "weight_percent": 40,\n'
+        '      "dollar_amount": 4000,\n'
+        '      "rationale": "one sentence why this fund fits the strategy",\n'
+        '      "risk_level": "Low|Medium|High"\n'
+        '    }\n'
+        '  ],\n'
+        '  "expected_return_low": 6.5,\n'
+        '  "expected_return_high": 10.2,\n'
+        '  "expected_final_value_low": 13400,\n'
+        '  "expected_final_value_high": 18000,\n'
+        '  "alternatives": [\n'
+        '    { "ticker": "FCNTX", "reason": "one sentence" }\n'
+        '  ],\n'
+        '  "risk_warning": "one sentence disclaimer"\n'
+        '}'
+    )
+
+    # Call Gemini API
+    gemini_url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{GEMINI_MODEL}:generateContent"
+    )
+    payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
+    try:
+        req = urllib.request.Request(
+            gemini_url,
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": api_key,
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            gemini_data = json.loads(resp.read().decode())
+    except urllib.error.HTTPError as e:
+        raise HTTPException(status_code=502, detail=f"Gemini API error: {e.read().decode()}")
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Gemini API call failed: {str(e)}")
+
+    # Parse and return Gemini's JSON response
+    try:
+        text: str = gemini_data["candidates"][0]["content"]["parts"][0]["text"].strip()
+        if text.startswith("```"):
+            text = text.split("```")[1]
+            if text.startswith("json"):
+                text = text[4:]
+        return json.loads(text.strip())
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Failed to parse Gemini response: {str(e)}")

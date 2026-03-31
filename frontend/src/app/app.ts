@@ -4,7 +4,33 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { ThemeService } from './services/theme.service';
-import { ApiService, CompareRequest, CompareResponse, MutualFund, MonteCarloResponse } from './api.service';
+import { ApiService, AIPortfolioRequest, CompareRequest, CompareResponse, MutualFund, MonteCarloResponse } from './api.service';
+
+interface AIAllocation {
+  ticker: string;
+  weight_percent: number;
+  dollar_amount: number;
+  rationale: string;
+  risk_level: string;
+}
+
+interface AIAlternative {
+  ticker: string;
+  reason: string;
+}
+
+interface AIPortfolioResult {
+  portfolio_personality: string;
+  personality_icon: string;
+  summary: string;
+  allocations: AIAllocation[];
+  expected_return_low: number;
+  expected_return_high: number;
+  expected_final_value_low: number;
+  expected_final_value_high: number;
+  alternatives: AIAlternative[];
+  risk_warning: string;
+}
 
 @Component({
   selector: 'app-root',
@@ -21,6 +47,7 @@ export class App implements OnInit {
   selectedFundId = signal<string>('');
   selectedCompareFundId = signal<string>('');
   isCompareMode = signal<boolean>(false);
+  isAIMode = signal<boolean>(false);
   syncInputs = signal<boolean>(true);
   principal = signal<number>(10000);
   annualContribution = signal<number>(6000);
@@ -125,6 +152,18 @@ export class App implements OnInit {
     worst: -1,
   };
 
+  // AI Portfolio Optimizer
+  aiSelectedFundIds = signal<string[]>([]);
+  aiDropdownOpen = signal<boolean>(false);
+  aiRisk = signal<number>(5);
+  aiHorizon = signal<number>(5);
+  aiAmount = signal<number>(10000);
+  aiLoading = signal<boolean>(false);
+  aiResult = signal<AIPortfolioResult | null>(null);
+  aiError = signal<string>('');
+  readonly aiDonutColors = ['#00355f', '#7399c6', '#8B6F47', '#acd4f1', '#4a6d8c', '#c47840', '#3a5a70', '#9b8060', '#5a7a9a', '#b8964e'];
+  protected Math = Math;
+
   ngOnInit() {
     this.api.getFunds().subscribe({
       next: (f) => {
@@ -147,6 +186,7 @@ export class App implements OnInit {
   }
 
   onCompareModeChange(enabled: boolean) {
+    this.isAIMode.set(false);
     this.isCompareMode.set(enabled);
     this.result.set(null);
     this.compareResult.set(null);
@@ -156,6 +196,97 @@ export class App implements OnInit {
     this.pathTraceCount = 0;
     this.pathTraceDefaultColors = [];
     this.pathTraceHighlightColors = [];
+  }
+
+  onAIModeChange() {
+    this.isAIMode.set(true);
+    this.isCompareMode.set(false);
+  }
+
+  toggleAIFund(fundId: string) {
+    this.aiSelectedFundIds.update(ids =>
+      ids.includes(fundId) ? ids.filter(id => id !== fundId) : [...ids, fundId]
+    );
+  }
+
+  isAIFundSelected(fundId: string): boolean {
+    return this.aiSelectedFundIds().includes(fundId);
+  }
+
+  getAIFundTicker(fundId: string): string {
+    return this.funds().find(f => f.id === fundId)?.ticker ?? fundId;
+  }
+
+  runAIOptimizer() {
+    const selectedIds = this.aiSelectedFundIds();
+    if (selectedIds.length === 0) { this.aiError.set('Select at least one fund.'); return; }
+
+    const tickers = this.funds()
+      .filter(f => selectedIds.includes(f.id))
+      .map(f => f.ticker);
+
+    const request: AIPortfolioRequest = {
+      tickers,
+      riskTolerance: this.aiRisk(),
+      years: this.aiHorizon(),
+      initialInvestment: this.aiAmount(),
+    };
+
+    this.aiLoading.set(true);
+    this.aiError.set('');
+    this.aiResult.set(null);
+
+    this.api.aiPortfolio(request).subscribe({
+      next: (result: AIPortfolioResult) => {
+        this.aiResult.set(result);
+        this.aiLoading.set(false);
+        setTimeout(() => this.drawDonutChart(), 50);
+      },
+      error: (e: any) => {
+        this.aiError.set(e?.error?.detail ?? e?.message ?? 'Something went wrong. Check the server logs.');
+        this.aiLoading.set(false);
+      },
+    });
+  }
+
+  private drawDonutChart() {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const canvas = document.getElementById('ai-donut-chart') as HTMLCanvasElement | null;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const result = this.aiResult();
+    if (!result) return;
+
+    const allocations = result.allocations;
+    const w = canvas.width;
+    const h = canvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const outerR = Math.min(w, h) / 2 - 8;
+    const innerR = outerR * 0.55;
+
+    ctx.clearRect(0, 0, w, h);
+
+    let startAngle = -Math.PI / 2;
+    allocations.forEach((alloc, i) => {
+      const sliceAngle = (alloc.weight_percent / 100) * 2 * Math.PI;
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, startAngle, startAngle + sliceAngle);
+      ctx.lineTo(cx, cy);
+      ctx.closePath();
+      ctx.fillStyle = this.aiDonutColors[i % this.aiDonutColors.length];
+      ctx.fill();
+      ctx.strokeStyle = this.themeService.isDarkMode() ? '#0d1e35' : 'white';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      startAngle += sliceAngle;
+    });
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, innerR, 0, 2 * Math.PI);
+    ctx.fillStyle = this.themeService.isDarkMode() ? '#0d1e35' : 'white';
+    ctx.fill();
   }
 
   isDarkMode() {

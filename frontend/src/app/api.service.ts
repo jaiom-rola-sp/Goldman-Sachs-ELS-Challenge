@@ -92,6 +92,13 @@ export interface CompareResponse {
   comparison_summary: ComparisonSummary;
 }
 
+export interface AIPortfolioRequest {
+  tickers: string[];
+  riskTolerance: number;
+  years: number;
+  initialInvestment: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -113,5 +120,9 @@ export class ApiService {
 
   getExchangeRates(): Observable<{ rates: Record<string, number> }> {
     return this.http.get<{ rates: Record<string, number> }>('https://open.er-api.com/v6/latest/USD');
+  }
+
+  aiPortfolio(request: AIPortfolioRequest): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/api/ai/portfolio`, request);
   }
 }
