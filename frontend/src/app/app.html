@@ -424,14 +424,16 @@
         <div class="md:col-span-2">
           @if (aiLoading()) {
             <div class="flex flex-col items-center justify-center h-80 gap-4">
-              <div class="text-5xl animate-pulse">📊</div>
+              <div class="w-12 h-12 rounded-full border-4 border-[#acd4f1] border-t-[#00355f] dark:border-[#3a5a90] dark:border-t-[#7399c6] animate-spin"></div>
               <p class="text-[#58575a] dark:text-[#acd4f1] text-sm font-semibold tracking-widest uppercase">Analyzing markets...</p>
             </div>
           }
 
           @if (!aiResult() && !aiLoading()) {
             <div class="flex flex-col items-center justify-center h-80 gap-3 border border-dashed border-[#acd4f1] dark:border-[#3a5a90] text-center p-8">
-              <p class="text-4xl">🤖</p>
+              <svg class="w-12 h-12 text-[#7399c6] dark:text-[#acd4f1]" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.5l4.5-4.5 3 3 4.5-5.25L21 10.5M3 19.5h18M7.5 19.5v-3M12 19.5V12m4.5 7.5v-6" />
+              </svg>
               <p class="text-[#58575a] dark:text-[#acd4f1] font-semibold text-sm tracking-wide uppercase">AI Portfolio Analysis</p>
               <p class="text-[#58575a] dark:text-[#acd4f1] text-sm">Configure your parameters and click Optimize Portfolio to get an AI-powered allocation using Gemini.</p>
             </div>
@@ -440,7 +442,9 @@
           @if (aiResult() && !aiLoading()) {
             <!-- Personality Card -->
             <div class="border border-[#7399c6] dark:border-[#3a5a90] bg-[#f7fbff] dark:bg-[#0d1e35] p-5 mb-5 flex items-start gap-4">
-              <span class="text-4xl leading-none">{{ aiResult()!.personality_icon }}</span>
+              <svg class="w-10 h-10 shrink-0 text-[#00355f] dark:text-[#7399c6]" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 14.15v4.073a2.25 2.25 0 01-2.25 2.25h-12a2.25 2.25 0 01-2.25-2.25V6.75a2.25 2.25 0 012.25-2.25h5.25M15 3h6m0 0v6m0-6L10 14" />
+              </svg>
               <div>
                 <p class="text-xs font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1] mb-0.5">Portfolio Personality</p>
                 <p class="text-xl font-semibold text-[#00355f] dark:text-white">{{ aiResult()!.portfolio_personality }}</p>
@@ -481,10 +485,48 @@
                   </div>
                 </div>
                 <div class="mt-auto p-3 bg-amber-50 dark:bg-[#2a1f00] border border-amber-200 dark:border-amber-700 text-xs text-amber-800 dark:text-amber-300">
-                  ⚠️ {{ aiResult()!.risk_warning }}
+                  <svg class="inline w-3.5 h-3.5 mr-1 mb-0.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>{{ aiResult()!.risk_warning }}
                 </div>
               </div>
             </div>
+
+            <!-- Baseline Comparison -->
+            @if (aiBaselineReturn() !== null) {
+              @let aiMidReturn = (aiResult()!.expected_return_low + aiResult()!.expected_return_high) / 2;
+              @let aiMidValue = (aiResult()!.expected_final_value_low + aiResult()!.expected_final_value_high) / 2;
+              <div class="border border-[#acd4f1] dark:border-[#3a5a90] mb-5 p-4 bg-white dark:bg-[#0d1e35]">
+                <p class="text-xs font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1] mb-4">AI Optimized vs. Equal Weight Baseline</p>
+
+                <!-- Equity curve -->
+                <div id="ai-equity-chart" class="w-full h-64 mb-3"></div>
+
+                <!-- Summary row -->
+                <div class="flex gap-6 text-xs mb-3">
+                  <div>
+                    <span class="text-[#58575a] dark:text-[#acd4f1]">AI return (mid) </span>
+                    <span class="font-mono font-semibold text-[#00355f] dark:text-white">{{ aiMidReturn.toFixed(1) }}%</span>
+                  </div>
+                  <div>
+                    <span class="text-[#58575a] dark:text-[#acd4f1]">Equal weight </span>
+                    <span class="font-mono text-[#58575a] dark:text-[#acd4f1]">{{ aiBaselineReturn()!.toFixed(1) }}%</span>
+                  </div>
+                </div>
+
+                <!-- Delta badge -->
+                <div class="flex items-center gap-2 pt-2 border-t border-[#acd4f1] dark:border-[#3a5a90]">
+                  <span class="text-xs text-[#58575a] dark:text-[#acd4f1]">AI edge over baseline:</span>
+                  @if (aiMidReturn >= aiBaselineReturn()!) {
+                    <span class="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                      +{{ (aiMidReturn - aiBaselineReturn()!).toFixed(1) }}% return &nbsp;|&nbsp; +{{ (aiMidValue - aiBaselineValue()!) | currency:'USD':'symbol':'1.0-0' }}
+                    </span>
+                  } @else {
+                    <span class="text-xs font-mono font-semibold text-rose-600 dark:text-rose-400">
+                      {{ (aiMidReturn - aiBaselineReturn()!).toFixed(1) }}% return &nbsp;|&nbsp; {{ (aiMidValue - aiBaselineValue()!) | currency:'USD':'symbol':'1.0-0' }}
+                    </span>
+                  }
+                </div>
+              </div>
+            }
 
             <!-- Allocations Table -->
             <div class="border border-[#acd4f1] dark:border-[#3a5a90] mb-5">

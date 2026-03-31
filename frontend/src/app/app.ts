@@ -161,6 +161,8 @@ export class App implements OnInit {
   aiLoading = signal<boolean>(false);
   aiResult = signal<AIPortfolioResult | null>(null);
   aiError = signal<string>('');
+  aiBaselineReturn = signal<number | null>(null);
+  aiBaselineValue = signal<number | null>(null);
   readonly aiDonutColors = ['#00355f', '#7399c6', '#8B6F47', '#acd4f1', '#4a6d8c', '#c47840', '#3a5a70', '#9b8060', '#5a7a9a', '#b8964e'];
   protected Math = Math;
 
@@ -232,6 +234,17 @@ export class App implements OnInit {
       initialInvestment: this.aiAmount(),
     };
 
+    // Compute equal-weight baseline using the same CAPM formula as the backend:
+    // capm_return = 0.0425 + beta * (0.10 - 0.0425)
+    const RISK_FREE = 0.0425;
+    const MARKET = 0.10;
+    const selectedFunds = this.funds().filter(f => selectedIds.includes(f.id));
+    const eqReturn = selectedFunds.reduce((s, f) => s + (RISK_FREE + f.beta * (MARKET - RISK_FREE)), 0) / selectedFunds.length;
+    const horizon = this.aiHorizon();
+    const amount = this.aiAmount();
+    this.aiBaselineReturn.set(parseFloat((eqReturn * 100).toFixed(2)));
+    this.aiBaselineValue.set(parseFloat((amount * Math.pow(1 + eqReturn, horizon)).toFixed(0)));
+
     this.aiLoading.set(true);
     this.aiError.set('');
     this.aiResult.set(null);
@@ -240,7 +253,7 @@ export class App implements OnInit {
       next: (result: AIPortfolioResult) => {
         this.aiResult.set(result);
         this.aiLoading.set(false);
-        setTimeout(() => this.drawDonutChart(), 50);
+        setTimeout(() => { this.drawDonutChart(); this.drawEquityCurve(); }, 50);
       },
       error: (e: any) => {
         this.aiError.set(e?.error?.detail ?? e?.message ?? 'Something went wrong. Check the server logs.');
@@ -287,6 +300,96 @@ export class App implements OnInit {
     ctx.arc(cx, cy, innerR, 0, 2 * Math.PI);
     ctx.fillStyle = this.themeService.isDarkMode() ? '#0d1e35' : 'white';
     ctx.fill();
+  }
+
+  async drawEquityCurve() {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const result = this.aiResult();
+    const baselineReturn = this.aiBaselineReturn();
+    if (!result || baselineReturn === null) return;
+
+    const el = document.getElementById('ai-equity-chart');
+    if (!el) return;
+
+    const Plotly = await import('plotly.js-dist-min');
+    const horizon = this.aiHorizon();
+    const amount = this.aiAmount();
+    const xs = Array.from({ length: horizon + 1 }, (_, i) => i);
+
+    const rLow = result.expected_return_low / 100;
+    const rHigh = result.expected_return_high / 100;
+    const rBase = baselineReturn / 100;
+
+    const valuesLow = xs.map(t => amount * Math.pow(1 + rLow, t));
+    const valuesHigh = xs.map(t => amount * Math.pow(1 + rHigh, t));
+    const valuesMid = xs.map(t => amount * Math.pow(1 + (rLow + rHigh) / 2, t));
+    const valuesBase = xs.map(t => amount * Math.pow(1 + rBase, t));
+
+    const dark = this.themeService.isDarkMode();
+    const bg = dark ? '#0d1e35' : '#ffffff';
+    const gridColor = dark ? '#1e3a5e' : '#e2e8f0';
+    const axisColor = dark ? '#acd4f1' : '#58575a';
+    const gsBlue = '#00355f';
+    const gsMid = '#7399c6';
+
+    const traces: any[] = [
+      // Shaded band (fill between high and low)
+      {
+        x: [...xs, ...xs.slice().reverse()],
+        y: [...valuesHigh, ...valuesLow.slice().reverse()],
+        fill: 'toself',
+        fillcolor: dark ? 'rgba(115,153,198,0.15)' : 'rgba(0,53,95,0.08)',
+        line: { color: 'transparent' },
+        hoverinfo: 'skip',
+        showlegend: false,
+        name: 'AI range',
+      },
+      // AI mid line
+      {
+        x: xs, y: valuesMid,
+        mode: 'lines',
+        name: 'AI Optimized',
+        line: { color: gsBlue, width: 2.5 },
+        hovertemplate: 'Year %{x}<br>AI Optimized: $%{y:,.0f}<extra></extra>',
+      },
+      // Baseline
+      {
+        x: xs, y: valuesBase,
+        mode: 'lines',
+        name: 'Equal Weight',
+        line: { color: gsMid, width: 2, dash: 'dot' },
+        hovertemplate: 'Year %{x}<br>Equal Weight: $%{y:,.0f}<extra></extra>',
+      },
+    ];
+
+    const layout: any = {
+      paper_bgcolor: bg,
+      plot_bgcolor: bg,
+      margin: { t: 10, r: 10, b: 40, l: 60 },
+      xaxis: {
+        title: 'Year',
+        gridcolor: gridColor,
+        color: axisColor,
+        tickfont: { size: 11 },
+        dtick: Math.max(1, Math.floor(horizon / 5)),
+      },
+      yaxis: {
+        tickprefix: '$',
+        tickformat: ',.0f',
+        gridcolor: gridColor,
+        color: axisColor,
+        tickfont: { size: 11 },
+      },
+      legend: {
+        font: { color: axisColor, size: 11 },
+        bgcolor: 'transparent',
+        x: 0.02, y: 0.98,
+        xanchor: 'left', yanchor: 'top',
+      },
+      hoverdistance: -1,
+    };
+
+    await Plotly.newPlot(el, traces, layout, { responsive: true, displaylogo: false });
   }
 
   isDarkMode() {

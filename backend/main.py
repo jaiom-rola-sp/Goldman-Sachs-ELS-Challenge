@@ -621,14 +621,28 @@ def ai_portfolio(request: AIPortfolioRequest) -> Dict[str, Any]:
     )
 
     prompt = (
-        "You are a mutual fund portfolio advisor. Based on the following real financial data, "
-        "recommend an optimal portfolio allocation.\n\n"
+        "You are a quantitative mutual fund portfolio advisor. Based on the following real financial data, "
+        "recommend an OPTIMIZED portfolio allocation that maximizes sharpe ratio and returns.\n\n"
+        "DO NOT use equal weights. You must differentiate allocations based on each fund's CAPM expected return and beta.\n\n"
         f"Funds analyzed:\n{fund_lines}\n\n"
-        "User parameters:\n"
+        "Allocation rules you MUST follow:\n"
         f"- Risk Tolerance: {request.riskTolerance}/10 (1=very conservative, 10=very aggressive)\n"
+        f"  * If risk tolerance >= 7: overweight high-beta, high-return funds (weight them 1.5x–2x more)\n"
+        f"  * If risk tolerance <= 4: overweight low-beta, stable funds; cap any single fund at 30%\n"
+        f"  * If risk tolerance 5–6: balance between growth and stability\n"
         f"- Time Horizon: {request.years} years\n"
+        f"  * Longer horizons (>5 years) should favor higher expected return funds despite volatility\n"
+        f"  * Shorter horizons (<3 years) should reduce weight on high-beta funds\n"
         f"- Initial Investment: ${request.initialInvestment:,.0f}\n"
         f"- Risk-Free Rate: {RISK_FREE_RATE * 100:.2f}%\n\n"
+        "Weighting logic:\n"
+        "- Assign higher weights to funds with higher CAPM expected return relative to their beta\n"
+        "- Funds with return/beta ratio above average should receive ABOVE average allocation\n"
+        "- Funds with return/beta ratio below average should receive BELOW average allocation\n"
+        "- Weights must sum to exactly 100%\n"
+        "- No fund should receive less than 5% or more than 50%\n\n"
+        "Calculate expected_final_value using compound growth formula: P * (1 + r)^t\n"
+        "Use the weighted average return of your allocation for r.\n\n"
         'Respond ONLY in this exact JSON format (no markdown, no extra text):\n'
         '{\n'
         '  "portfolio_personality": "short creative label e.g. The Steady Grower",\n'
@@ -639,7 +653,7 @@ def ai_portfolio(request: AIPortfolioRequest) -> Dict[str, Any]:
         '      "ticker": "VFIAX",\n'
         '      "weight_percent": 40,\n'
         '      "dollar_amount": 4000,\n'
-        '      "rationale": "one sentence why this fund fits the strategy",\n'
+        '      "rationale": "one sentence referencing this fund\'s specific beta and return",\n'
         '      "risk_level": "Low|Medium|High"\n'
         '    }\n'
         '  ],\n'
