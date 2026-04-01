@@ -1,0 +1,12 @@
+- Make sure you explain how the Monte Carlo actually works
+- Focus more on the single fund and the AI optimizer slides (since that seems the most interesting)
+- Find an answer for all the blocks on the challenges
+- Why you picked the tools that you chose and why it stands out from the rest?
+- Know what is stored in the history when you say "Save to History"
+- Make sure you know what to say about the AI page - GS is working on heavily incorporating AI
+- How is what we made different - example how I came to the perfect prompt for the Gemini?
+- Make sure you can explain the results on the AI page
+- Mention things during the demo then tie it back to the agenda of financial education
+- Focus more on the technical aspects that the takeawayas or something
+- Why you made design choices? How did you come up with the prompt? Challenges during development?
+- Don't drill down too much in the monte carlo during the slides then state that you will talk more during the demo. Then you can talk during the demo
