@@ -1,3 +1,4 @@
+### 6 mins for the demo then 4 mins for the rest of the slides
 - Make sure you explain how the Monte Carlo actually works
 - Focus more on the single fund and the AI optimizer slides (since that seems the most interesting)
 - Find an answer for all the blocks on the challenges
