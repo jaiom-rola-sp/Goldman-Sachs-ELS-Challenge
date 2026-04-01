@@ -99,6 +99,37 @@ export interface AIPortfolioRequest {
   initialInvestment: number;
 }
 
+export interface FundSnapshot {
+  year: number;
+  value: number;
+}
+
+export interface SaveInvestmentRequest {
+  fund_ticker: string;
+  fund_name: string;
+  principal: number;
+  annual_contribution: number;
+  duration_years: number;
+  expected_return_rate: number;
+  projected_value: number;
+  notes?: string;
+  snapshots: FundSnapshot[];
+}
+
+export interface InvestmentRecord {
+  id: string;
+  fund_ticker: string;
+  fund_name: string;
+  principal: number;
+  annual_contribution: number;
+  duration_years: number;
+  expected_return_rate: number;
+  projected_value: number;
+  notes?: string;
+  created_at: string;
+  snapshots: FundSnapshot[];
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -124,5 +155,17 @@ export class ApiService {
 
   aiPortfolio(request: AIPortfolioRequest): Observable<any> {
     return this.http.post<any>(`${this.baseUrl}/api/ai/portfolio`, request);
+  }
+
+  saveInvestment(request: SaveInvestmentRequest): Observable<InvestmentRecord> {
+    return this.http.post<InvestmentRecord>(`${this.baseUrl}/api/investments`, request);
+  }
+
+  getInvestments(): Observable<InvestmentRecord[]> {
+    return this.http.get<InvestmentRecord[]>(`${this.baseUrl}/api/investments`);
+  }
+
+  deleteInvestment(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/api/investments/${id}`);
   }
 }

@@ -1,6 +1,8 @@
 /* You can add global styles to this file, and also import other style files */
 
 @import "tailwindcss";
+@import "ag-grid-community/styles/ag-grid.css";
+@import "ag-grid-community/styles/ag-theme-alpine.css";
 
 /* Tailwind v4: enable class-based dark mode (responds to .dark on <html>) */
 @custom-variant dark (&:where(.dark, .dark *));

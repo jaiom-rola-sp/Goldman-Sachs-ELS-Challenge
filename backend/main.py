@@ -1,14 +1,19 @@
 # main.py
 
 import csv
+import datetime
 import json
 import math
 import os
 import random
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from sqlalchemy import Column, DateTime, Float, ForeignKey, String, Text, desc
+from sqlalchemy.orm import DeclarativeBase, Session, relationship
 
 # Load .env file manually (no python-dotenv dependency needed)
 _env_path = Path(__file__).parent / ".env"
@@ -23,7 +28,7 @@ if _env_path.exists():
             os.environ[_k.strip()] = _value
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -39,6 +44,43 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# -----------------------
+# Database Setup  (engine + session come from db.py)
+# -----------------------
+from db import engine, get_db
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class InvestmentRecord(Base):
+    __tablename__ = "investments"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    fund_ticker = Column(String(20), nullable=False)
+    fund_name = Column(String(200), nullable=False)
+    principal = Column(Float, nullable=False)
+    annual_contribution = Column(Float, nullable=False, default=0.0)
+    duration_years = Column(Float, nullable=False)
+    expected_return_rate = Column(Float, nullable=False)
+    projected_value = Column(Float, nullable=False)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.timezone.utc))
+    snapshots = relationship("FundSnapshot", back_populates="investment", cascade="all, delete-orphan")
+
+
+class FundSnapshot(Base):
+    __tablename__ = "fund_snapshots"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    investment_id = Column(String(36), ForeignKey("investments.id", ondelete="CASCADE"), nullable=False)
+    year = Column(Float, nullable=False)
+    value = Column(Float, nullable=False)
+    investment = relationship("InvestmentRecord", back_populates="snapshots")
+
+
+Base.metadata.create_all(bind=engine)
+
 
 # -----------------------
 # Constants
@@ -80,6 +122,42 @@ EXPENSE_RATIO_BY_TICKER = {
 # -----------------------
 # Data Models
 # -----------------------
+class SnapshotIn(BaseModel):
+    year: float
+    value: float
+
+
+class SaveInvestmentRequest(BaseModel):
+    fund_ticker: str
+    fund_name: str
+    principal: float
+    annual_contribution: float = 0.0
+    duration_years: float
+    expected_return_rate: float
+    projected_value: float
+    notes: Optional[str] = None
+    snapshots: List[SnapshotIn] = []
+
+
+class SnapshotOut(BaseModel):
+    year: float
+    value: float
+
+
+class InvestmentResponse(BaseModel):
+    id: str
+    fund_ticker: str
+    fund_name: str
+    principal: float
+    annual_contribution: float
+    duration_years: float
+    expected_return_rate: float
+    projected_value: float
+    notes: Optional[str]
+    created_at: str
+    snapshots: List[SnapshotOut] = []
+
+
 class MutualFund(BaseModel):
     id: str
     name: str
@@ -614,55 +692,61 @@ def ai_portfolio(request: AIPortfolioRequest) -> Dict[str, Any]:
             "capm_return": capm_return,
         })
 
-    # Build Gemini prompt with real CAPM data
+    # Compute baselines before building the prompt
+    capm_map = {fd["ticker"]: fd["capm_return"] for fd in fund_data}
+    equal_weight_return = sum(fd["capm_return"] for fd in fund_data) / len(fund_data)
+    n_years = request.years
+    principal = request.initialInvestment
+
+    # Sort funds by CAPM return descending so the prompt makes ranking explicit
+    fund_data_sorted = sorted(fund_data, key=lambda fd: fd["capm_return"], reverse=True)
     fund_lines = "\n".join(
-        f"- {fd['ticker']}: beta={fd['beta']}, CAPM expected annual return={fd['capm_return'] * 100:.1f}%"
-        for fd in fund_data
+        f"{i+1}. {fd['ticker']}: CAPM return={fd['capm_return'] * 100:.2f}%, beta={fd['beta']}"
+        for i, fd in enumerate(fund_data_sorted)
     )
 
+    # Compute rank-based concentration hint for the prompt
+    risk = request.riskTolerance
+    top_n = max(1, len(fund_data_sorted) // 2)  # concentrate in top half by default
+    concentration = "heavily" if risk >= 7 else "moderately" if risk >= 4 else "mildly"
+
     prompt = (
-        "You are a quantitative mutual fund portfolio advisor. Based on the following real financial data, "
-        "recommend an OPTIMIZED portfolio allocation that maximizes sharpe ratio and returns.\n\n"
-        "DO NOT use equal weights. You must differentiate allocations based on each fund's CAPM expected return and beta.\n\n"
-        f"Funds analyzed:\n{fund_lines}\n\n"
-        "Allocation rules you MUST follow:\n"
-        f"- Risk Tolerance: {request.riskTolerance}/10 (1=very conservative, 10=very aggressive)\n"
-        f"  * If risk tolerance >= 7: overweight high-beta, high-return funds (weight them 1.5x–2x more)\n"
-        f"  * If risk tolerance <= 4: overweight low-beta, stable funds; cap any single fund at 30%\n"
-        f"  * If risk tolerance 5–6: balance between growth and stability\n"
-        f"- Time Horizon: {request.years} years\n"
-        f"  * Longer horizons (>5 years) should favor higher expected return funds despite volatility\n"
-        f"  * Shorter horizons (<3 years) should reduce weight on high-beta funds\n"
-        f"- Initial Investment: ${request.initialInvestment:,.0f}\n"
-        f"- Risk-Free Rate: {RISK_FREE_RATE * 100:.2f}%\n\n"
-        "Weighting logic:\n"
-        "- Assign higher weights to funds with higher CAPM expected return relative to their beta\n"
-        "- Funds with return/beta ratio above average should receive ABOVE average allocation\n"
-        "- Funds with return/beta ratio below average should receive BELOW average allocation\n"
-        "- Weights must sum to exactly 100%\n"
-        "- No fund should receive less than 5% or more than 50%\n\n"
-        "Calculate expected_final_value using compound growth formula: P * (1 + r)^t\n"
-        "Use the weighted average return of your allocation for r.\n\n"
-        'Respond ONLY in this exact JSON format (no markdown, no extra text):\n'
+        "You are a quantitative portfolio optimizer. Your ONLY objective is to maximize the "
+        "weighted average CAPM return of the portfolio subject to the risk tolerance constraint.\n\n"
+        f"Funds ranked by CAPM return (highest to lowest):\n{fund_lines}\n\n"
+        f"HARD CONSTRAINT — your weighted average return MUST be strictly greater than "
+        f"{equal_weight_return * 100:.2f}% (the equal-weight baseline). "
+        f"It should also beat the S&P 500 at {MARKET_RETURN * 100:.1f}% if risk tolerance allows.\n\n"
+        f"Risk tolerance: {risk}/10  |  Time horizon: {request.years} yr  |  "
+        f"Initial investment: ${request.initialInvestment:,.0f}\n\n"
+        f"Step-by-step allocation algorithm you MUST follow:\n"
+        f"1. Sort funds by CAPM return descending (already done above).\n"
+        f"2. Assign a raw score to each fund = CAPM_return ^ (1 + {risk}/10). "
+        f"   Higher risk tolerance amplifies the score difference, concentrating weight in top performers.\n"
+        f"3. Normalize raw scores so they sum to 100. These are your initial weights.\n"
+        f"4. Cap any single fund at {min(70, 30 + risk * 4)}% (risk-adjusted cap: higher risk = higher cap).\n"
+        f"5. Redistribute any excess weight proportionally to the remaining funds.\n"
+        f"6. Funds ranked in the bottom half may receive 0% if their CAPM return is "
+        f"   more than 1% below the top fund — do NOT include dead weight.\n"
+        f"7. Verify: sum(weight_i * capm_return_i) > {equal_weight_return * 100:.2f}%. "
+        f"   If not, shift more weight to the top-ranked fund.\n\n"
+        f"The result should {concentration} concentrate weight in the top {top_n} fund(s).\n\n"
+        'Respond ONLY with this exact JSON (no markdown, no extra text):\n'
         '{\n'
-        '  "portfolio_personality": "short creative label e.g. The Steady Grower",\n'
+        '  "portfolio_personality": "short creative label",\n'
         '  "personality_icon": "one emoji",\n'
-        '  "summary": "2-3 sentence plain-English summary of the strategy",\n'
+        '  "summary": "2-3 sentence explanation of why this allocation beats equal-weight",\n'
         '  "allocations": [\n'
         '    {\n'
-        '      "ticker": "VFIAX",\n'
-        '      "weight_percent": 40,\n'
-        '      "dollar_amount": 4000,\n'
-        '      "rationale": "one sentence referencing this fund\'s specific beta and return",\n'
+        '      "ticker": "TICKER",\n'
+        '      "weight_percent": 45,\n'
+        f'      "dollar_amount": {request.initialInvestment * 0.45:.0f},\n'
+        '      "rationale": "one sentence citing this fund\'s CAPM return and why it earns this weight",\n'
         '      "risk_level": "Low|Medium|High"\n'
         '    }\n'
         '  ],\n'
-        '  "expected_return_low": 6.5,\n'
-        '  "expected_return_high": 10.2,\n'
-        '  "expected_final_value_low": 13400,\n'
-        '  "expected_final_value_high": 18000,\n'
         '  "alternatives": [\n'
-        '    { "ticker": "FCNTX", "reason": "one sentence" }\n'
+        '    { "ticker": "TICKER", "reason": "one sentence" }\n'
         '  ],\n'
         '  "risk_warning": "one sentence disclaimer"\n'
         '}'
@@ -691,13 +775,102 @@ def ai_portfolio(request: AIPortfolioRequest) -> Dict[str, Any]:
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Gemini API call failed: {str(e)}")
 
-    # Parse and return Gemini's JSON response
+    # Parse Gemini's JSON response
     try:
         text: str = gemini_data["candidates"][0]["content"]["parts"][0]["text"].strip()
         if text.startswith("```"):
             text = text.split("```")[1]
             if text.startswith("json"):
                 text = text[4:]
-        return json.loads(text.strip())
+        result = json.loads(text.strip())
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Failed to parse Gemini response: {str(e)}")
+
+    # Override return numbers with deterministic math from actual allocation weights × CAPM
+    allocations = result.get("allocations", [])
+    total_weight = sum(a.get("weight_percent", 0) for a in allocations)
+    if total_weight > 0 and allocations:
+        ai_return = sum(
+            (a.get("weight_percent", 0) / total_weight) * capm_map.get(a["ticker"], MARKET_RETURN)
+            for a in allocations
+        )
+    else:
+        ai_return = equal_weight_return
+
+    # Spread based on risk tolerance (±1% conservative → ±3.5% aggressive)
+    risk_spread = 0.01 + (request.riskTolerance - 1) / 9 * 0.025
+    result["expected_return_low"] = round(max(0.0, ai_return - risk_spread) * 100, 2)
+    result["expected_return_high"] = round((ai_return + risk_spread) * 100, 2)
+    result["expected_final_value_low"] = round(principal * (1 + max(0.0, ai_return - risk_spread)) ** n_years, 0)
+    result["expected_final_value_high"] = round(principal * (1 + ai_return + risk_spread) ** n_years, 0)
+
+    # Add baselines
+    result["equal_weight_return"] = round(equal_weight_return * 100, 2)
+    result["equal_weight_value"] = round(principal * (1 + equal_weight_return) ** n_years, 0)
+    result["market_baseline_return"] = round(MARKET_RETURN * 100, 2)
+    result["market_baseline_value"] = round(principal * (1 + MARKET_RETURN) ** n_years, 0)
+
+    return result
+
+
+# -----------------------
+# Investment History (DB)
+# -----------------------
+@app.post("/api/investments", response_model=InvestmentResponse, status_code=201)
+def save_investment(body: SaveInvestmentRequest, db: Session = Depends(get_db)):
+    record = InvestmentRecord(
+        fund_ticker=body.fund_ticker,
+        fund_name=body.fund_name,
+        principal=body.principal,
+        annual_contribution=body.annual_contribution,
+        duration_years=body.duration_years,
+        expected_return_rate=body.expected_return_rate,
+        projected_value=body.projected_value,
+        notes=body.notes,
+    )
+    db.add(record)
+    db.flush()  # get record.id before committing
+    for s in body.snapshots:
+        db.add(FundSnapshot(investment_id=record.id, year=s.year, value=s.value))
+    db.commit()
+    db.refresh(record)
+    return _to_response(record)
+
+
+@app.get("/api/investments", response_model=List[InvestmentResponse])
+def list_investments(db: Session = Depends(get_db)):
+    records = db.query(InvestmentRecord).order_by(desc(InvestmentRecord.created_at)).all()
+    return [_to_response(r) for r in records]
+
+
+@app.get("/api/investments/{investment_id}/snapshots", response_model=List[SnapshotOut])
+def get_snapshots(investment_id: str, db: Session = Depends(get_db)):
+    snaps = db.query(FundSnapshot).filter(
+        FundSnapshot.investment_id == investment_id
+    ).order_by(FundSnapshot.year).all()
+    return [SnapshotOut(year=s.year, value=s.value) for s in snaps]
+
+
+@app.delete("/api/investments/{investment_id}", status_code=204)
+def delete_investment(investment_id: str, db: Session = Depends(get_db)):
+    record = db.query(InvestmentRecord).filter(InvestmentRecord.id == investment_id).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="Investment not found")
+    db.delete(record)
+    db.commit()
+
+
+def _to_response(r: InvestmentRecord) -> InvestmentResponse:
+    return InvestmentResponse(
+        id=r.id,
+        fund_ticker=r.fund_ticker,
+        fund_name=r.fund_name,
+        principal=r.principal,
+        annual_contribution=r.annual_contribution,
+        duration_years=r.duration_years,
+        expected_return_rate=r.expected_return_rate,
+        projected_value=r.projected_value,
+        notes=r.notes,
+        created_at=r.created_at.strftime("%Y-%m-%d %H:%M") if r.created_at else "",
+        snapshots=[SnapshotOut(year=s.year, value=s.value) for s in sorted(r.snapshots, key=lambda x: x.year)],
+    )

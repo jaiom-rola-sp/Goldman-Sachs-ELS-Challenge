@@ -4,7 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { ThemeService } from './services/theme.service';
-import { ApiService, AIPortfolioRequest, CompareRequest, CompareResponse, MutualFund, MonteCarloResponse } from './api.service';
+import { ApiService, AIPortfolioRequest, CompareRequest, CompareResponse, MutualFund, MonteCarloResponse, SaveInvestmentRequest, InvestmentRecord, FundSnapshot } from './api.service';
+import { AgGridAngular } from 'ag-grid-angular';
+import type { ColDef, GridApi, GridReadyEvent, CellClickedEvent, SelectionChangedEvent } from 'ag-grid-community';
 
 interface AIAllocation {
   ticker: string;
@@ -30,11 +32,15 @@ interface AIPortfolioResult {
   expected_final_value_high: number;
   alternatives: AIAlternative[];
   risk_warning: string;
+  equal_weight_return: number;
+  equal_weight_value: number;
+  market_baseline_return: number;
+  market_baseline_value: number;
 }
 
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, AgGridAngular],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
@@ -48,6 +54,31 @@ export class App implements OnInit {
   selectedCompareFundId = signal<string>('');
   isCompareMode = signal<boolean>(false);
   isAIMode = signal<boolean>(false);
+  isHistoryMode = signal<boolean>(false);
+
+  // Investment history
+  investments = signal<InvestmentRecord[]>([]);
+  checkedInvestmentIds = signal<string[]>([]);
+  historySaving = signal<boolean>(false);
+  historySaveMsg = signal<string>('');
+  private historyGridApi: GridApi | null = null;
+  readonly historyColDefs: ColDef[] = [
+    { checkboxSelection: true, headerCheckboxSelection: true, width: 44, pinned: 'left', resizable: false, sortable: false, filter: false },
+    { field: 'created_at', headerName: 'Date', width: 140, sort: 'desc' },
+    { field: 'fund_ticker', headerName: 'Ticker', width: 90 },
+    { field: 'fund_name', headerName: 'Fund', flex: 1, minWidth: 160 },
+    { field: 'principal', headerName: 'Principal', width: 120, valueFormatter: (p: any) => '$' + Number(p.value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
+    { field: 'annual_contribution', headerName: 'Ann. Contrib.', width: 130, valueFormatter: (p: any) => '$' + Number(p.value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
+    { field: 'duration_years', headerName: 'Years', width: 80 },
+    { field: 'expected_return_rate', headerName: 'Exp. Return', width: 115, valueFormatter: (p: any) => (p.value * 100).toFixed(2) + '%' },
+    { field: 'projected_value', headerName: 'Final Value', width: 145, valueFormatter: (p: any) => '$' + Math.round(p.value).toLocaleString() },
+    { field: 'notes', headerName: 'Notes', flex: 1, minWidth: 120 },
+    {
+      headerName: '', width: 48, resizable: false, sortable: false, filter: false, pinned: 'right',
+      cellRenderer: () => '<span style="cursor:pointer;color:#dc2626;font-weight:700;font-size:1rem;line-height:1">✕</span>',
+      onCellClicked: (e: CellClickedEvent) => this.deleteInvestment(e.data.id),
+    },
+  ];
   syncInputs = signal<boolean>(true);
   principal = signal<number>(10000);
   annualContribution = signal<number>(6000);
@@ -161,8 +192,6 @@ export class App implements OnInit {
   aiLoading = signal<boolean>(false);
   aiResult = signal<AIPortfolioResult | null>(null);
   aiError = signal<string>('');
-  aiBaselineReturn = signal<number | null>(null);
-  aiBaselineValue = signal<number | null>(null);
   readonly aiDonutColors = ['#00355f', '#7399c6', '#8B6F47', '#acd4f1', '#4a6d8c', '#c47840', '#3a5a70', '#9b8060', '#5a7a9a', '#b8964e'];
   protected Math = Math;
 
@@ -189,6 +218,7 @@ export class App implements OnInit {
 
   onCompareModeChange(enabled: boolean) {
     this.isAIMode.set(false);
+    this.isHistoryMode.set(false);
     this.isCompareMode.set(enabled);
     this.result.set(null);
     this.compareResult.set(null);
@@ -203,6 +233,143 @@ export class App implements OnInit {
   onAIModeChange() {
     this.isAIMode.set(true);
     this.isCompareMode.set(false);
+    this.isHistoryMode.set(false);
+  }
+
+  onHistoryModeChange() {
+    this.isHistoryMode.set(true);
+    this.isAIMode.set(false);
+    this.isCompareMode.set(false);
+    this.loadInvestments();
+  }
+
+  loadInvestments() {
+    this.api.getInvestments().subscribe({
+      next: list => {
+        this.investments.set(list);
+        this.checkedInvestmentIds.set(list.map(r => r.id));
+        setTimeout(() => this.redrawCheckedChart(), 100);
+      }
+    });
+  }
+
+  isInvestmentChecked(id: string): boolean {
+    return this.checkedInvestmentIds().includes(id);
+  }
+
+  toggleInvestmentCheck(id: string) {
+    this.checkedInvestmentIds.update(ids =>
+      ids.includes(id) ? ids.filter(i => i !== id) : [...ids, id]
+    );
+    this.redrawCheckedChart();
+  }
+
+  deleteInvestmentFromList(id: string) {
+    this.api.deleteInvestment(id).subscribe({
+      next: () => {
+        this.investments.update(list => list.filter(r => r.id !== id));
+        this.checkedInvestmentIds.update(ids => ids.filter(i => i !== id));
+        this.redrawCheckedChart();
+      },
+    });
+  }
+
+  checkAllInvestments() {
+    this.checkedInvestmentIds.set(this.investments().map(r => r.id));
+    this.redrawCheckedChart();
+  }
+
+  checkNoneInvestments() {
+    this.checkedInvestmentIds.set([]);
+    this.redrawCheckedChart();
+  }
+
+  redrawCheckedChart() {
+    const ids = this.checkedInvestmentIds();
+    const checked = this.investments().filter(r => ids.includes(r.id));
+    setTimeout(() => this.drawHistoryChart(checked), 0);
+  }
+
+  saveCurrentInvestment(record: SaveInvestmentRequest) {
+    this.historySaving.set(true);
+    this.historySaveMsg.set('');
+    this.api.saveInvestment(record).subscribe({
+      next: () => {
+        this.historySaving.set(false);
+        this.historySaveMsg.set('Saved!');
+        setTimeout(() => this.historySaveMsg.set(''), 2500);
+      },
+      error: () => {
+        this.historySaving.set(false);
+        this.historySaveMsg.set('Save failed.');
+      },
+    });
+  }
+
+  deleteInvestment(id: string) {
+    this.deleteInvestmentFromList(id);
+  }
+
+  onHistoryGridReady(e: GridReadyEvent) {
+    this.historyGridApi = e.api;
+  }
+
+  onHistorySelectionChanged(e: SelectionChangedEvent) {
+    const selected: InvestmentRecord[] = e.api.getSelectedRows();
+    this.drawHistoryChart(selected);
+  }
+
+  async drawHistoryChart(selected: InvestmentRecord[] = []) {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const el = document.getElementById('history-chart');
+    if (!el) return;
+
+    const Plotly = await import('plotly.js-dist-min');
+
+    // Nothing checked — clear the chart
+    if (!selected.length) {
+      await Plotly.react(el, [], {});
+      return;
+    }
+
+    const records = selected;
+
+    // Only plot rows that have snapshot data
+    const toPlot = records.filter(r => r.snapshots && r.snapshots.length > 0);
+    // For rows without snapshots, reconstruct a simple compound-growth curve
+    const allRows = records.map(r => {
+      if (r.snapshots && r.snapshots.length > 0) return r;
+      const years = Math.round(r.duration_years);
+      const rate = r.expected_return_rate;
+      const synth: FundSnapshot[] = Array.from({ length: years + 1 }, (_, t) => ({
+        year: t,
+        value: r.principal * Math.pow(1 + rate, t),
+      }));
+      return { ...r, snapshots: synth };
+    });
+
+    const dark = this.themeService.isDarkMode();
+    const bg = dark ? '#0d1e35' : '#ffffff';
+    const gridColor = dark ? '#1e3a5e' : '#e2e8f0';
+    const axisColor = dark ? '#acd4f1' : '#58575a';
+    const colors = ['#00355f','#7399c6','#acd4f1','#8B6F47','#4a7fa5','#2d5a8e'];
+
+    const traces: any[] = allRows.map((r, i) => ({
+      x: r.snapshots.map((s: FundSnapshot) => s.year),
+      y: r.snapshots.map((s: FundSnapshot) => s.value),
+      mode: 'lines',
+      name: `${r.fund_ticker} (${r.created_at})`,
+      line: { color: colors[i % colors.length], width: 2 },
+      hovertemplate: `${r.fund_ticker}<br>Year %{x}<br>$%{y:,.0f}<extra></extra>`,
+    }));
+
+    await Plotly.newPlot(el, traces, {
+      paper_bgcolor: bg, plot_bgcolor: bg,
+      margin: { t: 10, r: 10, b: 50, l: 70 },
+      xaxis: { color: axisColor, gridcolor: gridColor, title: 'Year' },
+      yaxis: { color: axisColor, gridcolor: gridColor, tickprefix: '$', tickformat: ',.0f' },
+      legend: { font: { color: axisColor }, bgcolor: 'transparent' },
+    }, { responsive: true, displaylogo: false });
   }
 
   toggleAIFund(fundId: string) {
@@ -219,6 +386,50 @@ export class App implements OnInit {
     return this.funds().find(f => f.id === fundId)?.ticker ?? fundId;
   }
 
+  getSelectedFund(): MutualFund | undefined {
+    return this.funds().find(f => f.id === this.selectedFundId());
+  }
+
+  saveSingleFundInvestment() {
+    const fund = this.getSelectedFund();
+    const res = this.result();
+    if (!fund || !res) return;
+    const path = res.median_path ?? [];
+    const snapshots: FundSnapshot[] = path.map((v, i) => ({ year: i, value: v }));
+    this.saveCurrentInvestment({
+      fund_ticker: fund.ticker,
+      fund_name: fund.name,
+      principal: this.principal(),
+      annual_contribution: this.annualContribution(),
+      duration_years: this.years(),
+      expected_return_rate: fund.expected_return_rate,
+      projected_value: res.median_value,
+      snapshots,
+    });
+  }
+
+  saveAIInvestment() {
+    const res = this.aiResult();
+    if (!res) return;
+    const midReturn = (res.expected_return_low + res.expected_return_high) / 200;
+    const horizon = this.aiHorizon();
+    const amount = this.aiAmount();
+    const snapshots: FundSnapshot[] = Array.from({ length: horizon + 1 }, (_, t) => ({
+      year: t,
+      value: amount * Math.pow(1 + midReturn, t),
+    }));
+    this.saveCurrentInvestment({
+      fund_ticker: this.aiSelectedFundIds().join('+'),
+      fund_name: res.portfolio_personality,
+      principal: amount,
+      annual_contribution: 0,
+      duration_years: horizon,
+      expected_return_rate: midReturn,
+      projected_value: (res.expected_final_value_low + res.expected_final_value_high) / 2,
+      snapshots,
+    });
+  }
+
   runAIOptimizer() {
     const selectedIds = this.aiSelectedFundIds();
     if (selectedIds.length === 0) { this.aiError.set('Select at least one fund.'); return; }
@@ -233,17 +444,6 @@ export class App implements OnInit {
       years: this.aiHorizon(),
       initialInvestment: this.aiAmount(),
     };
-
-    // Compute equal-weight baseline using the same CAPM formula as the backend:
-    // capm_return = 0.0425 + beta * (0.10 - 0.0425)
-    const RISK_FREE = 0.0425;
-    const MARKET = 0.10;
-    const selectedFunds = this.funds().filter(f => selectedIds.includes(f.id));
-    const eqReturn = selectedFunds.reduce((s, f) => s + (RISK_FREE + f.beta * (MARKET - RISK_FREE)), 0) / selectedFunds.length;
-    const horizon = this.aiHorizon();
-    const amount = this.aiAmount();
-    this.aiBaselineReturn.set(parseFloat((eqReturn * 100).toFixed(2)));
-    this.aiBaselineValue.set(parseFloat((amount * Math.pow(1 + eqReturn, horizon)).toFixed(0)));
 
     this.aiLoading.set(true);
     this.aiError.set('');
@@ -305,8 +505,7 @@ export class App implements OnInit {
   async drawEquityCurve() {
     if (!isPlatformBrowser(this.platformId)) return;
     const result = this.aiResult();
-    const baselineReturn = this.aiBaselineReturn();
-    if (!result || baselineReturn === null) return;
+    if (!result) return;
 
     const el = document.getElementById('ai-equity-chart');
     if (!el) return;
@@ -318,12 +517,14 @@ export class App implements OnInit {
 
     const rLow = result.expected_return_low / 100;
     const rHigh = result.expected_return_high / 100;
-    const rBase = baselineReturn / 100;
+    const rEq = result.equal_weight_return / 100;
+    const rMkt = result.market_baseline_return / 100;
 
     const valuesLow = xs.map(t => amount * Math.pow(1 + rLow, t));
     const valuesHigh = xs.map(t => amount * Math.pow(1 + rHigh, t));
     const valuesMid = xs.map(t => amount * Math.pow(1 + (rLow + rHigh) / 2, t));
-    const valuesBase = xs.map(t => amount * Math.pow(1 + rBase, t));
+    const valuesEq = xs.map(t => amount * Math.pow(1 + rEq, t));
+    const valuesMkt = xs.map(t => amount * Math.pow(1 + rMkt, t));
 
     const dark = this.themeService.isDarkMode();
     const bg = dark ? '#0d1e35' : '#ffffff';
@@ -331,6 +532,7 @@ export class App implements OnInit {
     const axisColor = dark ? '#acd4f1' : '#58575a';
     const gsBlue = '#00355f';
     const gsMid = '#7399c6';
+    const gsLight = '#acd4f1';
 
     const traces: any[] = [
       // Shaded band (fill between high and low)
@@ -352,13 +554,21 @@ export class App implements OnInit {
         line: { color: gsBlue, width: 2.5 },
         hovertemplate: 'Year %{x}<br>AI Optimized: $%{y:,.0f}<extra></extra>',
       },
-      // Baseline
+      // Equal weight baseline
       {
-        x: xs, y: valuesBase,
+        x: xs, y: valuesEq,
         mode: 'lines',
         name: 'Equal Weight',
         line: { color: gsMid, width: 2, dash: 'dot' },
         hovertemplate: 'Year %{x}<br>Equal Weight: $%{y:,.0f}<extra></extra>',
+      },
+      // S&P 500 market baseline
+      {
+        x: xs, y: valuesMkt,
+        mode: 'lines',
+        name: 'S&P 500 (10%)',
+        line: { color: gsLight, width: 1.5, dash: 'dash' },
+        hovertemplate: 'Year %{x}<br>S&P 500: $%{y:,.0f}<extra></extra>',
       },
     ];
 
