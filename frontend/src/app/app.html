@@ -11,7 +11,7 @@
     <div class="flex gap-2 mb-8">
       <button
         (click)="onCompareModeChange(false)"
-        [class]="!isAIMode() && !isCompareMode() ? 'px-4 py-2 text-xs font-semibold tracking-wider uppercase bg-[#00355f] text-white border border-[#00355f]' : 'px-4 py-2 text-xs font-semibold tracking-wider uppercase border border-[#7399c6] text-[#00355f] dark:text-[#acd4f1]'">
+        [class]="!isAIMode() && !isCompareMode() && !isHistoryMode() ? 'px-4 py-2 text-xs font-semibold tracking-wider uppercase bg-[#00355f] text-white border border-[#00355f]' : 'px-4 py-2 text-xs font-semibold tracking-wider uppercase border border-[#7399c6] text-[#00355f] dark:text-[#acd4f1]'">
         Single Fund
       </button>
       <button
@@ -660,7 +660,7 @@
   }
 
   @if (!isAIMode() && !isHistoryMode()) {
-  <section class="mt-16 px-16 pb-24">
+  <section class="mt-8 px-16 pb-24">
     <div class="w-full border-t border-[#acd4f1] dark:border-[#7399c6] pt-8">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
@@ -722,7 +722,7 @@
 
   <!-- History Tab -->
   @if (isHistoryMode()) {
-    <div class="pb-16">
+    <div class="px-16 pb-16">
       <div class="flex items-center justify-between mb-6">
         <h2 class="text-sm font-semibold tracking-widest uppercase text-[#58575a] dark:text-[#acd4f1]">Investment History</h2>
         <button (click)="loadInvestments()" class="text-xs border border-[#7399c6] text-[#00355f] dark:text-[#acd4f1] px-3 py-1.5 hover:bg-[#f7fbff] dark:hover:bg-[#102844] transition-colors">
