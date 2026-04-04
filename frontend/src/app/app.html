@@ -2,7 +2,14 @@
   <header class="grid grid-cols-[1fr_auto_1fr] items-center px-8 py-5 bg-[#00355f] dark:bg-[#00355f]">
     <img src="/download.png" alt="Goldman Sachs" class="h-10 object-contain invert mix-blend-screen" />
     <h1 class="text-2xl font-semibold tracking-widest text-white uppercase whitespace-nowrap">Mutual Fund Calculator</h1>
-    <div></div>
+    <div class="flex items-center justify-end gap-3">
+      <span class="text-sm text-[#acd4f1] truncate max-w-[200px]">{{ authService.currentEmail() }}</span>
+      <button
+        (click)="logout()"
+        class="px-3 py-1 text-xs font-semibold tracking-wider uppercase border border-[#7399c6] text-white hover:bg-[#7399c6] hover:text-[#00355f] transition-colors">
+        Sign out
+      </button>
+    </div>
   </header>
 
   <div class="h-1 bg-[#7399c6]"></div>

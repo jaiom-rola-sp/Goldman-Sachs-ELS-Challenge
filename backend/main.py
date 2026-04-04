@@ -12,6 +12,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from jose import JWTError, jwt
+from passlib.context import CryptContext
 from sqlalchemy import Column, DateTime, Float, ForeignKey, String, Text, desc
 from sqlalchemy.orm import DeclarativeBase, Session, relationship
 
@@ -28,7 +30,8 @@ if _env_path.exists():
             os.environ[_k.strip()] = _value
 
 import numpy as np
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi.security import OAuth2PasswordBearer
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -58,6 +61,7 @@ class Base(DeclarativeBase):
 class InvestmentRecord(Base):
     __tablename__ = "investments"
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
     fund_ticker = Column(String(20), nullable=False)
     fund_name = Column(String(200), nullable=False)
     principal = Column(Float, nullable=False)
@@ -68,6 +72,7 @@ class InvestmentRecord(Base):
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.timezone.utc))
     snapshots = relationship("FundSnapshot", back_populates="investment", cascade="all, delete-orphan")
+    user = relationship("User", back_populates="investments")
 
 
 class FundSnapshot(Base):
@@ -80,6 +85,58 @@ class FundSnapshot(Base):
 
 
 Base.metadata.create_all(bind=engine)
+
+
+# -----------------------
+# Auth Setup
+# -----------------------
+SECRET_KEY = os.environ.get("SECRET_KEY", "change-me-in-production-please")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_HOURS = 24
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    email = Column(String(255), unique=True, nullable=False, index=True)
+    hashed_password = Column(String(255), nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.timezone.utc))
+    investments = relationship("InvestmentRecord", back_populates="user", cascade="all, delete-orphan")
+
+
+def hash_password(password: str) -> str:
+    return pwd_context.hash(password)
+
+
+def verify_password(plain: str, hashed: str) -> bool:
+    return pwd_context.verify(plain, hashed)
+
+
+def create_token(user_id: str, email: str) -> str:
+    expire = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS)
+    return jwt.encode({"sub": user_id, "email": email, "exp": expire}, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
+    credentials_error = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id: str = payload.get("sub")
+        if not user_id:
+            raise credentials_error
+    except JWTError:
+        raise credentials_error
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise credentials_error
+    return user
 
 
 # -----------------------
@@ -122,6 +179,22 @@ EXPENSE_RATIO_BY_TICKER = {
 # -----------------------
 # Data Models
 # -----------------------
+class RegisterRequest(BaseModel):
+    email: str
+    password: str
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    email: str
+
+
 class SnapshotIn(BaseModel):
     year: float
     value: float
@@ -814,11 +887,41 @@ def ai_portfolio(request: AIPortfolioRequest) -> Dict[str, Any]:
 
 
 # -----------------------
+# -----------------------
+# Auth Endpoints
+# -----------------------
+@app.post("/auth/register", response_model=TokenResponse, status_code=201)
+def register(body: RegisterRequest, db: Session = Depends(get_db)):
+    if db.query(User).filter(User.email == body.email).first():
+        raise HTTPException(status_code=400, detail="Email already registered")
+    if len(body.password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+    user = User(email=body.email, hashed_password=hash_password(body.password))
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return TokenResponse(access_token=create_token(user.id, user.email), email=user.email)
+
+
+@app.post("/auth/login", response_model=TokenResponse)
+def login(body: LoginRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == body.email).first()
+    if not user or not verify_password(body.password, user.hashed_password):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    return TokenResponse(access_token=create_token(user.id, user.email), email=user.email)
+
+
+@app.get("/auth/me")
+def me(current_user: User = Depends(get_current_user)):
+    return {"id": current_user.id, "email": current_user.email}
+
+
 # Investment History (DB)
 # -----------------------
 @app.post("/api/investments", response_model=InvestmentResponse, status_code=201)
-def save_investment(body: SaveInvestmentRequest, db: Session = Depends(get_db)):
+def save_investment(body: SaveInvestmentRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     record = InvestmentRecord(
+        user_id=current_user.id,
         fund_ticker=body.fund_ticker,
         fund_name=body.fund_name,
         principal=body.principal,
@@ -829,7 +932,7 @@ def save_investment(body: SaveInvestmentRequest, db: Session = Depends(get_db)):
         notes=body.notes,
     )
     db.add(record)
-    db.flush()  # get record.id before committing
+    db.flush()
     for s in body.snapshots:
         db.add(FundSnapshot(investment_id=record.id, year=s.year, value=s.value))
     db.commit()
@@ -838,22 +941,28 @@ def save_investment(body: SaveInvestmentRequest, db: Session = Depends(get_db)):
 
 
 @app.get("/api/investments", response_model=List[InvestmentResponse])
-def list_investments(db: Session = Depends(get_db)):
-    records = db.query(InvestmentRecord).order_by(desc(InvestmentRecord.created_at)).all()
+def list_investments(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    records = db.query(InvestmentRecord).filter(
+        InvestmentRecord.user_id == current_user.id
+    ).order_by(desc(InvestmentRecord.created_at)).all()
     return [_to_response(r) for r in records]
 
 
 @app.get("/api/investments/{investment_id}/snapshots", response_model=List[SnapshotOut])
-def get_snapshots(investment_id: str, db: Session = Depends(get_db)):
+def get_snapshots(investment_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     snaps = db.query(FundSnapshot).filter(
-        FundSnapshot.investment_id == investment_id
+        FundSnapshot.investment_id == investment_id,
+        InvestmentRecord.user_id == current_user.id,
     ).order_by(FundSnapshot.year).all()
     return [SnapshotOut(year=s.year, value=s.value) for s in snaps]
 
 
 @app.delete("/api/investments/{investment_id}", status_code=204)
-def delete_investment(investment_id: str, db: Session = Depends(get_db)):
-    record = db.query(InvestmentRecord).filter(InvestmentRecord.id == investment_id).first()
+def delete_investment(investment_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    record = db.query(InvestmentRecord).filter(
+        InvestmentRecord.id == investment_id,
+        InvestmentRecord.user_id == current_user.id,
+    ).first()
     if not record:
         raise HTTPException(status_code=404, detail="Investment not found")
     db.delete(record)

@@ -1,0 +1,75 @@
+<div class="login-bg">
+  <div class="login-card">
+    <div class="login-logo">
+      <span class="gs-wordmark">Goldman Sachs</span>
+      <span class="app-subtitle">Fund Tracker</span>
+    </div>
+
+    <h2 class="login-title">{{ isRegister() ? 'Create account' : 'Sign in' }}</h2>
+
+    <form (ngSubmit)="submit()" class="login-form" autocomplete="on">
+      <div class="field">
+        <label for="email">Email</label>
+        <input
+          id="email"
+          type="email"
+          autocomplete="email"
+          placeholder="you@example.com"
+          [ngModel]="email()"
+          (ngModelChange)="email.set($event)"
+          name="email"
+          required
+        />
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          autocomplete="{{ isRegister() ? 'new-password' : 'current-password' }}"
+          placeholder="••••••••"
+          [ngModel]="password()"
+          (ngModelChange)="password.set($event)"
+          name="password"
+          required
+        />
+      </div>
+
+      @if (isRegister()) {
+        <div class="field">
+          <label for="confirm">Confirm password</label>
+          <input
+            id="confirm"
+            type="password"
+            autocomplete="new-password"
+            placeholder="••••••••"
+            [ngModel]="confirmPassword()"
+            (ngModelChange)="confirmPassword.set($event)"
+            name="confirm"
+            required
+          />
+        </div>
+      }
+
+      @if (errorMsg()) {
+        <div class="error-msg">{{ errorMsg() }}</div>
+      }
+
+      <button type="submit" class="submit-btn" [disabled]="loading()">
+        @if (loading()) {
+          <span>Loading…</span>
+        } @else {
+          <span>{{ isRegister() ? 'Create account' : 'Sign in' }}</span>
+        }
+      </button>
+    </form>
+
+    <div class="toggle-line">
+      {{ isRegister() ? 'Already have an account?' : "Don't have an account?" }}
+      <button class="toggle-btn" type="button" (click)="toggleMode()">
+        {{ isRegister() ? 'Sign in' : 'Register' }}
+      </button>
+    </div>
+  </div>
+</div>

@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { ThemeService } from './services/theme.service';
+import { AuthService } from './services/auth.service';
+import { Router } from '@angular/router';
 import { ApiService, AIPortfolioRequest, CompareRequest, CompareResponse, MutualFund, MonteCarloResponse, SaveInvestmentRequest, InvestmentRecord, FundSnapshot } from './api.service';
 import { AgGridAngular } from 'ag-grid-angular';
 import type { ColDef, GridApi, GridReadyEvent, CellClickedEvent, SelectionChangedEvent } from 'ag-grid-community';
@@ -39,7 +41,7 @@ interface AIPortfolioResult {
 }
 
 @Component({
-  selector: 'app-root',
+  selector: 'app-main',
   imports: [FormsModule, CommonModule, AgGridAngular],
   templateUrl: './app.html',
   styleUrl: './app.css'
@@ -48,6 +50,8 @@ export class App implements OnInit {
   api = inject(ApiService);
   cdr = inject(ChangeDetectorRef);
   themeService = inject(ThemeService);
+  authService = inject(AuthService);
+  private router = inject(Router);
 
   funds = signal<MutualFund[]>([]);
   selectedFundId = signal<string>('');
@@ -194,6 +198,11 @@ export class App implements OnInit {
   aiError = signal<string>('');
   readonly aiDonutColors = ['#00355f', '#7399c6', '#8B6F47', '#acd4f1', '#4a6d8c', '#c47840', '#3a5a70', '#9b8060', '#5a7a9a', '#b8964e'];
   protected Math = Math;
+
+  logout(): void {
+    this.authService.logout();
+    this.router.navigate(['/login']);
+  }
 
   ngOnInit() {
     this.api.getFunds().subscribe({
