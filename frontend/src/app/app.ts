@@ -375,6 +375,8 @@ export class App implements OnInit {
     await Plotly.newPlot(el, traces, {
       paper_bgcolor: bg, plot_bgcolor: bg,
       margin: { t: 10, r: 10, b: 50, l: 70 },
+      hovermode: 'closest',
+      hoverdistance: -1,
       xaxis: { color: axisColor, gridcolor: gridColor, title: 'Year' },
       yaxis: { color: axisColor, gridcolor: gridColor, tickprefix: '$', tickformat: ',.0f' },
       legend: { font: { color: axisColor }, bgcolor: 'transparent' },
@@ -1097,7 +1099,6 @@ export class App implements OnInit {
       next: (res) => {
         this.result.set(res);
 
-        // Compute performance metrics against total invested (principal + contributions).
         const prin = this.principal();
         const yearlyContribution = this.annualContribution();
         const years = this.years();

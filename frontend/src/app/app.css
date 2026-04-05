@@ -10,25 +10,50 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
-input[type="range"]::-webkit-slider-thumb {
+.risk-slider {
   -webkit-appearance: none;
   appearance: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #059669;
+  height: 6px;
+  border-radius: 3px;
+  background: #c8d5e3;
+  outline: none;
   cursor: pointer;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
 
-input[type="range"]::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
+:is(.dark) .risk-slider {
+  background: #1e3a5f;
+}
+
+.risk-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: #059669;
+  background: #00355f;
   cursor: pointer;
-  border: none;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+  border: 2px solid #ffffff;
+}
+
+.risk-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #00355f;
+  cursor: pointer;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.risk-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: #c8d5e3;
+}
+
+:is(.dark) .risk-slider::-webkit-slider-runnable-track {
+  background: #1e3a5f;
 }
 
 @keyframes fadeIn {
