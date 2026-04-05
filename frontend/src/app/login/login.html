@@ -1,15 +1,16 @@
-<div class="login-bg">
-  <div class="login-card">
-    <div class="login-logo">
-      <span class="gs-wordmark">Goldman Sachs</span>
-      <span class="app-subtitle">Fund Tracker</span>
-    </div>
+<div class="login-page">
 
-    <h2 class="login-title">{{ isRegister() ? 'Create account' : 'Sign in' }}</h2>
+  <!-- Top-left logo -->
+  <img src="/gs-logo.png" alt="Goldman Sachs" class="corner-logo" />
+
+  <!-- Centered card -->
+  <div class="login-card">
+    <h2 class="card-title">{{ isRegister() ? 'Create account' : 'Sign in' }}</h2>
+    <p class="card-sub">{{ isRegister() ? 'Sign up to start tracking your investments.' : 'Welcome back. Sign in to continue.' }}</p>
 
     <form (ngSubmit)="submit()" class="login-form" autocomplete="on">
       <div class="field">
-        <label for="email">Email</label>
+        <label for="email">Email address</label>
         <input
           id="email"
           type="email"
@@ -57,11 +58,8 @@
       }
 
       <button type="submit" class="submit-btn" [disabled]="loading()">
-        @if (loading()) {
-          <span>Loading…</span>
-        } @else {
-          <span>{{ isRegister() ? 'Create account' : 'Sign in' }}</span>
-        }
+        @if (loading()) { Loading… }
+        @else { {{ isRegister() ? 'Create account' : 'Sign in' }} }
       </button>
     </form>
 
@@ -72,4 +70,5 @@
       </button>
     </div>
   </div>
+
 </div>
