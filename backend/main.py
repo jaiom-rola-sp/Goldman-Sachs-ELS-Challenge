@@ -12,8 +12,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import bcrypt as _bcrypt
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 from sqlalchemy import Column, DateTime, Float, ForeignKey, String, Text, desc
 from sqlalchemy.orm import DeclarativeBase, Session, relationship
 
@@ -84,9 +84,6 @@ class FundSnapshot(Base):
     investment = relationship("InvestmentRecord", back_populates="snapshots")
 
 
-Base.metadata.create_all(bind=engine)
-
-
 # -----------------------
 # Auth Setup
 # -----------------------
@@ -94,7 +91,6 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "change-me-in-production-please")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 
@@ -107,12 +103,15 @@ class User(Base):
     investments = relationship("InvestmentRecord", back_populates="user", cascade="all, delete-orphan")
 
 
+Base.metadata.create_all(bind=engine)
+
+
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    return _bcrypt.hashpw(password.encode("utf-8"), _bcrypt.gensalt()).decode("utf-8")
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
+    return _bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
 
 
 def create_token(user_id: str, email: str) -> str:
