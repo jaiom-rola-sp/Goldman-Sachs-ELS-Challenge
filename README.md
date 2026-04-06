@@ -1,7 +1,8 @@
 # GS ELS Challenge - Monte Carlo Simulator
 
 [Challenge Documentation](https://docs.google.com/document/d/1m3kNhTTx0d1qD3q85l3wXQLhopnLVUlof7TsM5WmkC4/edit?tab=t.0)
-[Presentation Slidedeck]([https://docs.google.com/document/d/1m3kNhTTx0d1qD3q85l3wXQLhopnLVUlof7TsM5WmkC4/edit?tab=t.0](https://docs.google.com/presentation/d/1e2dp_mc0QCaTMK6bmSb1bOU5z3Rp2wNNRCoxRCCosjQ/edit?usp=sharing))
+
+[Presentation Slidedeck](https://docs.google.com/presentation/d/1e2dp_mc0QCaTMK6bmSb1bOU5z3Rp2wNNRCoxRCCosjQ/edit?usp=sharing)
 
 ## Quick Start (Copy & Paste)
 
